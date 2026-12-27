@@ -62,7 +62,7 @@ form>.go,.wide{width:100%;margin-top:18px}
   <div class="week" id="week"></div>
   <section id="sum"></section>
   <div id="meals"></div>
-  <p class="mut" style="margin-top:28px">Дані про товари: <a href="https://world.openfoodfacts.org" style="color:inherit">Open Food Facts</a> (ODbL). Їх вносять волонтери, тож звіряйте з етикеткою.</p>
+  <p class="mut" style="margin-top:28px">Дані про товари: <a href="https://world.openfoodfacts.org" style="color:inherit">Open Food Facts</a> (ODbL), їх вносять волонтери, тож звіряйте з етикеткою. Продукти без марок: <a href="https://www.blsdb.de" style="color:inherit">Bundeslebensmittelschlüssel 4.0</a>, Max Rubner-Institut, 2025, <a href="https://creativecommons.org/licenses/by/4.0/" style="color:inherit">CC BY 4.0</a>, скорочено.</p>
 </main>
 <div class="bot"><div class="r"><button id="find">Знайти</button><button class="go" id="scan"><svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor" aria-hidden="true"><path d="M0 0h3v18H0zM5 0h1.500v18H5zM8.500 0h3v18h-3zM13.500 0H15v18h-1.500zM17 0h1.500v18H17zM20 0h2v18h-2z"/></svg>Сканувати</button></div></div>
 <dialog id="dlg" aria-labelledby="dt"><button class="txt" id="back">Назад</button><h2 id="dt"></h2><div id="body"></div></dialog>
@@ -101,12 +101,12 @@ function total(items){const t=Object.fromEntries(ALL.map(k=>[k,0])),miss=new Set
 /* страва -> продукт на 100 г готової ваги */
 const rawWeight=d=>d.items.reduce((s,e)=>s+e.g,0);
 function dishFood(d){const {t,part}=total(d.items),w=num(d.weight)||rawWeight(d),n=num(d.portions)||1;
-  const x={dish:d.id,name:d.name,serv:w/n,pack:w,part};ALL.forEach(k=>x[k]=t[k]/w*100);
+  const x={dish:d.id,name:d.name,serv:w/n,pack:w,part,approx:d.items.some(e=>e.x.approx)};ALL.forEach(k=>x[k]=t[k]/w*100);
   EXTRA.forEach(k=>{if(d.items.every(e=>e.x[k]==null))x[k]=null});return x}
 
 /* ---------- дані ---------- */
 const DB='kalorii2';
-const okX=x=>!!x&&KEYS.every(k=>typeof x[k]==='number'&&x[k]>=0)&&EXTRA.every(k=>x[k]==null||typeof x[k]==='number');
+const okX=x=>!!x&&[x.serv,x.pack].every(v=>v==null||typeof v==='number')&&KEYS.every(k=>typeof x[k]==='number'&&x[k]>=0)&&EXTRA.every(k=>x[k]==null||typeof x[k]==='number');
 const okItems=a=>Array.isArray(a)&&a.every(e=>e&&typeof e.g==='number'&&e.g>=0&&okX(e.x));
 const obj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
 const valid=d=>obj(d)&&obj(d.user)&&obj(d.log)&&Object.values(d.log).every(okItems)&&obj(d.foods)&&Object.values(d.foods).every(okX)&&obj(d.dishes)&&Object.values(d.dishes).every(x=>obj(x)&&okItems(x.items)&&x.items.length>0)&&(d.draft==null||obj(d.draft)&&okItems(d.draft.items));
@@ -160,6 +160,103 @@ async function byName(q){
   return (j?.hits||[]).map(o=>fromOFF(o)).filter(x=>x.name);
 }
 
+/* ---------- BLS 4.0: типові німецькі продукти без марок ---------- */
+let blsP;
+const loadBLS=()=>blsP??=get('bls.json').then(a=>a.map(([name,kcal,p,f,c,sug,fib,salt])=>({name,brand:'BLS, без марки',kcal,p,f,c,sug,fib,salt}))).catch(e=>{blsP=null;throw e});
+const words=s=>s.toLowerCase().replace(/ß/g,'ss').split(/[^\p{L}]+/u).filter(w=>w.length>2);
+async function blsFind(q,n){
+  const qs=words(q);if(!qs.length)return [];
+  return (await loadBLS()).map(x=>{const ws=words(x.name);let s=0;
+    for(const w of qs)s+=ws[0]===w?5:ws.includes(w)?4:ws.some(v=>v.startsWith(w)||v.endsWith(w))?3:w.length>4&&ws.some(v=>v.length>4&&w.endsWith(v))?2:0; // Magerquark -> Quark
+    return {x,s:s-ws.length*.1,hit:s>0}}).filter(o=>o.hit).sort((a,b)=>b.s-a.s).slice(0,n).map(o=>o.x);
+}
+
+/* ---------- фото етикетки: текст розпізнає сам телефон ---------- */
+// PaddleOCR (PP-OCRv5 mobile, Apache-2.0) через ONNX Runtime Web
+const HF='https://huggingface.co/PaddlePaddle/',ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+let ocrP;
+const model=async path=>{const url=HF+path,c=await caches.open('ocr-1').catch(()=>null);let r=await c?.match(url);
+  if(!r){r=await fetch(url);if(!r.ok)throw Error(r.status);await c?.put(url,r.clone()).catch(()=>{})}return r.arrayBuffer()};
+const loadOCR=()=>ocrP??=(async()=>{
+  if(!window.ort)await new Promise((ok,no)=>{const s=document.createElement('script');s.src=ORT+'ort.wasm.min.js';s.integrity='sha384-6hgW9I+eQKl5CrHLstudPd4L3E2eTYHm+qNKvf4pI+RZnfBJILOHAiaalHV+trgG';s.crossOrigin='anonymous';s.onload=ok;s.onerror=()=>{s.remove();no(Error('ocr'))};document.head.append(s)});
+  ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;
+  const [d,r,chars]=await Promise.all([model('PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx'),model('latin_PP-OCRv5_mobile_rec_onnx/resolve/89d3a50e2c27e2e7cceeab0e944c25c807d5db4f/inference.onnx'),get('ocr-chars.json')]);
+  return {det:await ort.InferenceSession.create(d),rec:await ort.InferenceSession.create(r),chars:['',...chars,' ']};
+})().catch(e=>{ocrP=null;throw e});
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+function tensor(cv,mean,std){const w=cv.width,h=cv.height,d=cv.getContext('2d').getImageData(0,0,w,h).data,n=w*h,t=new Float32Array(3*n);
+  for(let i=0;i<n;i++)for(let c=0;c<3;c++)t[c*n+i]=(d[4*i+2-c]/255-mean[c])/std[c];return new ort.Tensor('float32',t,[1,3,h,w])} // BGR
+async function findBoxes(det,cv){ // рядки тексту як повернуті прямокутники {x,y,w,h,a}
+  const k=1280/Math.max(cv.width,cv.height),w=Math.max(32,Math.round(cv.width*k/32)*32),h=Math.max(32,Math.round(cv.height*k/32)*32),s=canvas(w,h);
+  const sx=s.getContext('2d');sx.imageSmoothingQuality='high';sx.drawImage(cv,0,0,w,h);
+  const P=Object.values(await det.run({[det.inputNames[0]]:tensor(s,[.485,.456,.406],[.229,.224,.225])}))[0].data,seen=new Uint8Array(w*h),out=[],st=[];
+  for(let i0=0;i0<w*h;i0++){if(seen[i0]||P[i0]<=.3)continue;
+    const px=[];let sum=0;st.push(i0);seen[i0]=1;
+    while(st.length){const i=st.pop(),x=i%w;px.push(i);sum+=P[i];for(const j of [x?i-1:-1,x<w-1?i+1:-1,i-w,i+w])if(j>=0&&j<w*h&&!seen[j]&&P[j]>.3){seen[j]=1;st.push(j)}}
+    if(px.length<25||sum/px.length<.55)continue;
+    let mx=0,my=0,xx=0,yy=0,xy=0;for(const i of px){mx+=i%w;my+=i/w|0}mx/=px.length;my/=px.length;for(const i of px){const u=i%w-mx,v=(i/w|0)-my;xx+=u*u;yy+=v*v;xy+=u*v}
+    let a=.5*Math.atan2(2*xy,xx-yy);if(Math.abs(a)>.7)a=0;const ca=Math.cos(a),sa=Math.sin(a);let l=1e9,r=-1e9,t=1e9,b=-1e9;
+    for(const i of px){const u=i%w-mx,v=(i/w|0)-my,p=u*ca+v*sa,q=-u*sa+v*ca;l=Math.min(l,p);r=Math.max(r,p);t=Math.min(t,q);b=Math.max(b,q)}
+    const W=r-l+1,H=b-t+1,e=W*H*1.5/(2*(W+H)),cx=(l+r)/2,cy=(t+b)/2,fx=cv.width/w,fy=cv.height/h;
+    out.push({x:(mx+cx*ca-cy*sa)*fx,y:(my+cx*sa+cy*ca)*fy,w:(W+2*e)*fx,h:(H+2*e)*fy,a})}
+  return out;
+}
+async function readBox(o,cv,b){
+  const w=Math.max(16,Math.min(1600,Math.round(48*b.w/b.h))),c=canvas(w,48),x=c.getContext('2d');x.imageSmoothingQuality='high';
+  x.scale(w/b.w,48/b.h);x.translate(b.w/2,b.h/2);x.rotate(-b.a);x.translate(-b.x,-b.y);x.drawImage(cv,0,0);
+  const r=Object.values(await o.rec.run({[o.rec.inputNames[0]]:tensor(c,[.5,.5,.5],[.5,.5,.5])}))[0],[,T,C]=r.dims;let s='',last=0;
+  for(let t=0;t<T;t++){let m=0;for(let j=1;j<C;j++)if(r.data[t*C+j]>r.data[t*C+m])m=j;if(m&&m!==last)s+=o.chars[m]??'';last=m}
+  return s.trim();
+}
+// Можливі прочитання числа з «вартістю»: OCR інколи бачить «g» як 9 чи 8 і губить кому
+function readings(t){
+  const m=t.match(/(\d{1,4})(?:\s?[.,]\s?(\d{1,3}))?(\s?g)?/i);if(!m)return [];
+  const [,a,d,g]=m,tail=/[98]$/,o=[];
+  if(d){o.push([+`${a}.${d}`,g||d.length<2?0:1.2]);if(d.length>1&&tail.test(d)&&!g)o.push([+`${a}.${d.slice(0,-1)}`,.2])}
+  else{o.push([+a,g?0:.8]);if(a.length>1&&tail.test(a)){o.push([+a.slice(0,-1),g?.9:.5]);if(a.length>2)o.push([+a.slice(0,-1)/10,1.4])}if(a.length>1)o.push([+a/10,2])}
+  return o.filter(x=>x[0]<=100);
+}
+const FIELDS7=[['f',/fett(?!s?[äa]u|s[äy])/iu,/(^|[^\p{L}])(vet|fat|lipides|grasses|grassi)(?!\p{L})/iu],['c',/(ohlen|hydrat|[bh]y[dc]rate)[^\d<]*/i,/(koolh|carbo|glucid)[^\d<]*/i],['sug',/zucker/i,/suiker|sucres|sugar|zuccheri/i],['fib',/ballast\S*|astst\S*/i,/vezel\S*|fib(re|er)\S*/i],['p',/eiwei\S*/i,/prot[eé]\S*|eiwit\S*/i],['salt',/(^|[^\p{L}])sal[zt](?!\p{L})/iu,/(^|[^\p{L}])(sel|zout|sale)(?!\p{L})/iu]];
+function parseLabel(B){ // B: [{t,x,y,w,h}] без нахилу -> {поле:[[значення, вартість],…]}
+  const out={},right=b=>B.filter(o=>o!==b&&Math.abs(o.y-b.y)<.6*Math.max(o.h,b.h)&&o.x>b.x).sort((p,q)=>p.x-q.x);
+  const h100=B.find(b=>/100\s*(g|m)/i.test(b.t)&&b.t.length<16),hP=B.find(b=>/portion|scheibe|st[üu]ck/i.test(b.t)&&b.t.length<16),head=h100&&hP&&hP.x+hP.w/2<h100.x&&Math.abs(hP.y-h100.y)<2*h100.h?h100:null; // колонка порції ліворуч — рідкість
+  const e=B.filter(b=>/brennwert|energi/i.test(b.t)).sort((p,q)=>p.y-q.y)[0]||B.filter(b=>/\d\s*k[cj]/i.test(b.t)).sort((p,q)=>p.y-q.y)[0];
+  if(e){const T=[e,...B.filter(o=>o!==e&&o.y>e.y-.7*e.h&&o.y<e.y+3*e.h&&(/k[cj]/i.test(o.t)||o.y<e.y+.7*e.h&&o.x>e.x)).sort((p,q)=>Math.abs(p.x-q.x)<Math.max(p.h,q.h)?p.y-q.y:p.x-q.x)].map(o=>o.t).join(' ').replace(/(\d)[. ](\d{3})(?!\d)/g,'$1$2'),en=(T.match(/\d+(?:[.,]\d+)?/g)||[]).map(num);
+    pair:for(let i=0;i<en.length;i++)for(let j=0;j<en.length;j++)if(i!==j&&en[j]>=5&&en[j]<=900&&en[i]/en[j]>4.05&&en[i]/en[j]<4.32){out.kcal=[[en[j],0]];break pair}
+    const kc=T.match(/(\d{1,3})(?:[.,]\d)?\s*kcal/i);if(kc&&+kc[1]<=900)(out.kcal??=[]).push([+kc[1],.5])}
+  for(const [k,...res] of FIELDS7)for(const re of res)if(!out[k])for(const b of [...B].sort((p,q)=>p.y-q.y)){
+    if(e&&b.y<e.y-e.h)continue;const m=b.t.match(re);if(!m||k==='f'&&/davon|ges.t|waarvan|dont|satur/i.test(b.t))continue; // вище таблиці — список інгредієнтів
+    let r=readings(b.t.slice(m.index+m[0].length));
+    if(!r.length){let R=right(b).filter(o=>/\d/.test(o.t)&&!/^[<≤]?\s*[\d.,]+\s*%/.test(o.t));
+      if(!R.length)R=B.filter(o=>/^[<≤\d]/.test(o.t)&&!/%/.test(o.t)&&o.x>b.x&&Math.abs(o.y-b.y)<1.3*b.h).sort((p,q)=>Math.abs(p.y-b.y)-Math.abs(q.y-b.y)||p.x-q.x).slice(0,1);
+      if(head&&R.length>1&&head.x>b.x)R.sort((p,q)=>Math.abs(p.x-head.x)-Math.abs(q.x-head.x));
+      if(R.length)r=readings(R[0].t)}
+    if(r.length){out[k]=r;break}}
+  return out;
+}
+function decide(passes){ // поєднує спроби й обирає числа, що сходяться з калорійністю
+  const c={};for(const k of ALL){const m=new Map();for(const p of passes)for(let [v,w] of p[k]||[]){if(k==='salt'&&v>5&&v%1===0)w+=2.5;const o=m.get(v);m.set(v,o===undefined?w:Math.min(o,w)-.4)}c[k]=[...m].sort((a,b)=>a[1]-b[1])}
+  const x={};for(const k of ALL)if(c[k].length)x[k]=c[k][0][0];
+  if(complete(x)){let best=Infinity;
+    for(const [kcal,a] of c.kcal)for(const [p,b] of c.p)for(const [f,d] of c.f)for(const [cc,e] of c.c)for(const [fib,q] of c.fib.length?c.fib:[[undefined,0]]){if(p+f+cc>102)continue;
+      const y={kcal,p,f,c:cc,fib},off=Math.abs(4*p+4*cc+9*f+2*(fib||0)-kcal),s=a+b+d+e+q+(balanced(y)?0:5)+off/Math.max(20,kcal*.12);if(s<best){best=s;Object.assign(x,{kcal,p,f,c:cc},fib===undefined?{}:{fib})}}
+    const sg=c.sug.find(o=>o[0]<=x.c+.05);if(sg)x.sug=Math.min(sg[0],x.c);else delete x.sug}
+  return x;
+}
+const balanced=x=>Math.abs(4*x.p+4*x.c+9*x.f+2*(x.fib||0)-x.kcal)<=Math.max(12,x.kcal*.12); // чи сходяться калорії з БЖВ
+async function readLabel(file,say){
+  say('Готую розпізнавання. Першого разу завантажу близько 20 МБ…');
+  const [img,o]=await Promise.all([createImageBitmap(file,{imageOrientation:'from-image'}),loadOCR()]);
+  const k=Math.min(1,2200/Math.max(img.width,img.height)),cv=canvas(Math.round(img.width*k),Math.round(img.height*k));
+  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);img.close();
+  say('Шукаю текст на фото…');await new Promise(r=>setTimeout(r,30));
+  const B=(await findBoxes(o.det,cv)).slice(0,150);
+  for(let i=0;i<B.length;i++){B[i].t=await readBox(o,cv,B[i]);if(i%6===0){say(`Читаю етикетку, ${r0((i+1)/B.length*100)}%`);await new Promise(r=>setTimeout(r))}}
+  const wide=B.filter(b=>b.w>2.5*b.h).map(b=>b.a).sort((p,q)=>p-q),a=wide[wide.length>>1]||0,c=Math.cos(a),s=Math.sin(a); // вирівнюємо нахил
+  readLabel.last=B.map(b=>({...b,x:b.x*c+b.y*s,y:-b.x*s+b.y*c}));
+  return decide([parseLabel(readLabel.last)]);
+}
+
 /* ---------- головний екран ---------- */
 const bar=(v,g,col)=>`<div class="t"><i style="width:${g?Math.min(100,v/g*100):0}%;background:${col}"></i></div>`;
 const extras=(t,part=[])=>`<div class="mac ex">${EXTRA.map(k=>{const [n,lim,max]=EX[k],over=max&&t[k]>lim;return `<div>${n}<strong class="${over?'bad':''}">${part.includes(k)?'від ':''}${r1(t[k])} <span class="mut">${max?'до':'з'} ${lim} г</span></strong>${bar(t[k],lim,over?'var(--bad)':'var(--mut)')}</div>`}).join('')}</div>`;
@@ -174,7 +271,7 @@ function render(){
   $('#sum').innerHTML=(g?`<div class="r sp" style="align-items:end"><div><div class="mut">${left>=0?'Ще можна з’їсти':'Понад норму'}</div><div class="left">${Math.abs(left)}</div></div><div class="mut">${r0(t.kcal)} з ${r0(g.kcal)} ккал</div></div><div class="day">${ORDER.filter(m=>per[m]).map(m=>`<i style="width:calc(${per[m]/scale*100}% - 3px);background:var(--m${m})"></i>`).join('')}</div>`
     :`<div class="mut">З’їдено, ккал</div><div class="left">${r0(t.kcal)}</div><button class="go wide" id="setup">Розрахувати мою норму</button>`)
     +`<div class="mac">${mac('Білки','p')}${mac('Жири','f')}${mac('Вуглеводи','c')}</div>${extras(t,part)}${miss?`<p class="mut" style="margin-top:10px">«Від» означає, що сума може бути більшою: не для всіх продуктів є дані (без повних даних: ${miss}).</p>`:''}`;
-  $('#meals').innerHTML=ORDER.map(m=>`<section class="meal"><div class="r sp"><div class="r"><i class="dot" style="background:var(--m${m})"></i><h3>${MEALS[m]}</h3><span class="mut">${per[m]?r0(per[m])+' ккал':'ще порожньо'}</span></div><button class="round" data-add="${m}" aria-label="Додати до ${TO[m]}">+</button></div>${list.map((e,i)=>e.m!==m?'':`<button class="item" data-e="${i}"><span>${esc(e.x.name)}, ${r1(e.g)} г</span><span class="n tn">${r0(portion(e.x,e.g).kcal)}</span></button>`).join('')}</section>`).join('');
+  $('#meals').innerHTML=ORDER.map(m=>`<section class="meal"><div class="r sp"><div class="r"><i class="dot" style="background:var(--m${m})"></i><h3>${MEALS[m]}</h3><span class="mut">${per[m]?r0(per[m])+' ккал':'ще порожньо'}</span></div><button class="round" data-add="${m}" aria-label="Додати до ${TO[m]}">+</button></div>${list.map((e,i)=>e.m!==m?'':`<button class="item" data-e="${i}"><span>${esc(e.x.name)}, ${r1(e.g)} г</span><span class="n tn">${e.x.approx?'≈ ':''}${r0(portion(e.x,e.g).kcal)}</span></button>`).join('')}</section>`).join('');
 }
 
 /* ---------- екрани ---------- */
@@ -193,7 +290,7 @@ function openPortion(x,ctx={},edit=null,back=null){ // edit: номер запи
   let meal=e&&!ctx.dish?e.m:ctx.meal??(h<11?0:h<16?1:h<21?2:3);
   const base=total(src.filter((_,i)=>i!==edit)).t.kcal,unit=x.dish?'Порція':null;
   const chips=[...new Map([[x.serv,unit||'Порція'],[50],[100],[150],[200],[x.pack,x.dish?'Уся страва':'Упаковка']].filter(c=>c[0]).map(c=>[r1(c[0]),c])).values()];
-  open(x.name||'Продукт',`<p class="mut">${x.brand?esc(x.brand)+', ':''}${r0(x.kcal)} ккал на 100 г</p>
+  open(x.name||'Продукт',`<p class="mut">${x.brand?esc(x.brand)+', ':''}${r0(x.kcal)} ккал на 100 г${x.approx?'. Дані приблизні':''}</p>
   <form id="pf"><div class="step"><button type="button" data-s="-10" aria-label="Менше на 10">−</button><input id="g" inputmode="decimal" required aria-label="Кількість, г або мл" value="${r1(e?e.g:x.serv||100).replace(/\s/g,'')}"><span class="mut" style="white-space:nowrap">г / мл</span><button type="button" data-s="10" aria-label="Більше на 10">+</button></div>
   <div class="chips" id="gs">${chips.map(([g,n])=>`<button type="button" data-g="${g}">${n?`${n}, `:''}${r1(g)} г</button>`).join('')}</div>
   <div id="calc" aria-live="polite"></div>
@@ -216,17 +313,36 @@ function openPortion(x,ctx={},edit=null,back=null){ // edit: номер запи
   if(e)$('#del').onclick=()=>put(null);else if(!x.dish)$('#fix').onclick=()=>openManual(x,'',ctx,()=>openPortion(x,ctx,null,back));
 }
 function openManual(x={},msg='',ctx={},back=null){
-  const f=(k,l,req=true)=>`<label>${l}<input id="n${k}" inputmode="decimal" ${req?'required':'placeholder="необов’язково"'} value="${x[k]==null?'':String(Math.round(x[k]*100)/100).replace('.',',')}"></label>`;
-  open('Дані з етикетки',`${msg?`<p>${esc(msg)}</p>`:''}<form id="mf"><label style="margin-top:14px">Назва<input id="nn" required value="${esc(x.name)}"></label>
-  <p class="mut" style="margin-top:14px">На 100 г або 100 мл, у тому ж порядку, що й на упаковці:</p><div class="grid">${f('kcal','Brennwert, ккал')}${f('f','Fett, жири')}${f('c','Kohlenhydrate, вуглеводи')}${f('sug','davon Zucker, цукор',false)}${f('fib','Ballaststoffe, волокна',false)}${f('p','Eiweiß, білки')}${f('salt','Salz, сіль',false)}</div><p class="bad" id="me" role="alert"></p><button class="go">Далі</button></form>`,back);
-  $('#mf').onsubmit=ev=>{ev.preventDefault();const y={...x,name:$('#nn').value.trim()};ALL.forEach(k=>y[k]=num($('#n'+k).value));
+  const show=v=>v==null?'':String(Math.round(v*100)/100).replace('.',',');
+  const f=(k,l,req=true)=>`<label>${l}<input id="n${k}" inputmode="decimal" ${req?'required':'placeholder="необов’язково"'} value="${show(x[k])}"></label>`;
+  const v=open('Дані з етикетки',`${msg?`<p>${esc(msg)}</p>`:''}<form id="mf"><button type="button" class="go" id="ph">Сфотографувати таблицю</button><input type="file" id="pi" accept="image/*" hidden>
+  <p id="ps" class="mut" role="status" style="margin-top:8px">Зніміть таблицю «Nährwerte» зблизька й рівно. Фото не залишає телефон.</p>
+  <label style="margin-top:14px">Назва<input id="nn" required placeholder="Quark, Vollkornbrot…" value="${esc(x.name)}"></label>
+  <button type="button" class="txt" id="sim">Підставити зі схожого продукту</button><div id="sl"></div>
+  <p class="mut" style="margin-top:10px">На 100 г або 100 мл, у тому ж порядку, що й на упаковці:</p><div class="grid">${f('kcal','Brennwert, ккал')}${f('f','Fett, жири')}${f('c','Kohlenhydrate, вуглеводи')}${f('sug','davon Zucker, цукор',false)}${f('fib','Ballaststoffe, волокна',false)}${f('p','Eiweiß, білки')}${f('salt','Salz, сіль',false)}</div><p class="bad" id="me" role="alert"></p><button class="go">Далі</button></form>`,back);
+  let guess=x.approx?KEYS.map(k=>num(show(x[k]))):null; // значення зі схожого продукту
+  const read=()=>Object.fromEntries(ALL.map(k=>[k,num($('#n'+k).value)])),say=t=>{if(v===view)$('#ps').textContent=t};
+  $('#ph').onclick=()=>$('#pi').click();
+  $('#pi').onchange=async ev=>{const file=ev.target.files[0];ev.target.value='';if(!file)return;$('#ph').disabled=true;
+    try{const y=await readLabel(file,say);if(v!==view)return;const n=Object.keys(y).length;
+      ALL.forEach(k=>{if(n)$('#n'+k).value=show(y[k])});if(n)guess=null;
+      say(!n?'Не вдалося прочитати таблицю. Спробуйте ближче, рівно й без відблисків.':!complete(y)?`Прочитано ${n} із 7 чисел. Допишіть решту й звірте зі стовпчиком «100 g».`:balanced(y)?`Прочитано ${n} із 7 чисел. Звірте їх зі стовпчиком «100 g».`:'Числа прочитано, але калорії не сходяться з БЖВ. Уважно перевірте кожне.');
+    }catch{say('Не вдалося розпізнати фото. Перевірте інтернет або введіть числа вручну.')}finally{if(v===view)$('#ph').disabled=false}};
+  $('#sim').onclick=async()=>{const q=$('#nn').value.trim(),box=$('#sl');if(!q){box.innerHTML='<p class="mut">Спершу впишіть назву, краще німецькою.</p>';$('#nn').focus();return}
+    box.innerHTML='<p class="mut">Шукаю схожі…</p>';const [o,b]=await Promise.allSettled([byName(q),blsFind(q,5)]);if(v!==view)return;
+    const l=[...(b.value||[]),...(o.value||[]).filter(y=>complete(y)&&y.code!==x.code).slice(0,5)];
+    box.innerHTML=l.length?'<p class="mut">Оберіть найближчий. Порожні поля заповняться приблизними даними.</p>'+l.map((y,i)=>`<button type="button" class="item" data-y="${i}"><span>${esc(y.name)}<small>${esc(y.brand)}</small></span><span class="n tn">${r0(y.kcal)}</span></button>`).join(''):`<p class="mut">${o.reason&&b.reason?'База не відповідає. Перевірте інтернет.':'Схожих не знайдено. Спробуйте простішу назву, наприклад «Quark».'}</p>`;
+    box.onclick=ev=>{const t=ev.target.closest('[data-y]');if(!t)return;const y=l[t.dataset.y];
+      ALL.forEach(k=>{if(guess||num($('#n'+k).value)===null)$('#n'+k).value=show(y[k])});guess=KEYS.map(k=>read()[k]);box.innerHTML=`<p class="mut">Підставлено дані «${esc(y.name)}». Товар буде позначено як приблизний.</p>`}};
+  $('#mf').onsubmit=ev=>{ev.preventDefault();const y={...x,name:$('#nn').value.trim(),...read()};
     const err=m=>$('#me').textContent=m;
     if(!y.name||!complete(y))return err('Заповніть назву, калорії, жири, вуглеводи та білки.');
     if(y.kcal>900||y.p+y.f+y.c+(y.fib||0)+(y.salt||0)>105)return err('Числа завеликі для 100 г. Перевірте, чи не ввели кДж замість ккал.');
     if((y.sug||0)>y.c)return err('Цукор входить до вуглеводів, тож не може бути більшим за них.');
+    y.approx=!!guess&&KEYS.every((k,i)=>y[k]===guess[i]);
     if(y.code)db.foods[y.code]=y;save();openPortion(y,ctx,null,()=>openManual(y,'',ctx,back))};
 }
-function choose(x,ctx,back){complete(x)&&x.name?openPortion(x,ctx,null,back):openManual(x,'У базі бракує частини даних. Допишіть їх з етикетки.',ctx,back)}
+function choose(x,ctx,back){complete(x)&&x.name?openPortion(x,ctx,null,back):openManual(x,'У базі немає харчової цінності цього товару. Заповніть її один раз, далі додаток пам’ятатиме.',ctx,back)}
 
 function openFind(ctx={}){
   const toList=()=>openFind(ctx);
@@ -243,7 +359,7 @@ function openFind(ctx={}){
   $('#fs').onclick=()=>openScan(ctx,toList);
   if(!ctx.dish)$('#nd').onclick=()=>{db.draft??={name:'',items:[],weight:'',portions:''};openDish()};
   $('#sf').onsubmit=async ev=>{ev.preventDefault();const q=ctx.q=$('#q').value.trim();if(!q)return;const mine=local(q);show(mine,'Шукаю…');
-    let l=[],note='';try{l=await byName(q);if(!l.length&&!mine.length)note='Нічого не знайдено. Спробуйте німецьку назву або введіть дані з етикетки.'}catch{note='База товарів зараз не відповідає. Перевірте інтернет або введіть дані з етикетки.'}
+    let l=[],note='';const b=await blsFind(q,6).catch(()=>[]);if(v!==view)return;mine.push(...b.filter(x=>!mine.some(y=>y.name===x.name)));try{l=await byName(q);if(!l.length&&!mine.length)note='Нічого не знайдено. Спробуйте німецьку назву або введіть дані з етикетки.'}catch{note='База товарів зараз не відповідає. Перевірте інтернет або введіть дані з етикетки.'}
     if(v!==view||$('#q').value.trim()!==q)return;const have=new Set(mine.map(x=>x.code));show([...mine,...l.filter(x=>!have.has(x.code))],note)};
 }
 
@@ -291,7 +407,7 @@ async function openScan(ctx={},back=null){
   stopCam=()=>{end=true;stream?.getTracks().forEach(t=>t.stop());stopCam=()=>{}};
   const found=async code=>{if(end||v!==view)return;stopCam();navigator.vibrate?.(60);$('#st').textContent='Шукаю '+code+'…';
     let x;try{x=await byCode(code)}catch{if(v===view)openManual({code},'База товарів не відповідає. Можна ввести дані з етикетки.',ctx,again);return}
-    if(v!==view)return;x?choose(x,ctx,again):openManual({code},'Цього товару ще немає в базі. Введіть дані з етикетки один раз, далі сканер його впізнає.',ctx,again)};
+    if(v!==view)return;x?choose(x,ctx,again):openManual({code},'Цього товару ще немає в базі. Заповніть дані один раз, далі сканер його впізнає.',ctx,again)};
   $('#cf').onsubmit=ev=>{ev.preventDefault();end=false;found($('#code').value)};
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw Error('nocam');
@@ -316,7 +432,7 @@ function openSettings(){
   <h3 style="margin-top:20px">Що робимо з вагою?</h3><div id="gl">${Object.entries(GOALS).map(([k,v])=>`<button type="button" class="goal" data-k="${k}" aria-pressed="${k===goal}"><span><b>${v[0]}</b><br><span class="mut">${v[3]}</span></span><strong></strong></button>`).join('')}</div>
   <div id="pv" aria-live="polite" style="margin-top:14px"></div><button class="go">Зберегти ціль</button></form>
   <p class="mut" style="margin-top:16px">Формула Міффліна – Сан Жеора дає оцінку. Якщо за 2–3 тижні вага змінюється не так, як треба, скоригуйте ціль. Не підходить для вагітності та годування.</p>
-  <div class="chips"><button id="exp">Зберегти копію даних</button><button id="imp">Відновити</button></div><input type="file" id="file" accept="application/json,.json" hidden>`);
+  <div class="chips"><button id="exp">Зберегти копію даних</button><button id="shr">Передати товари</button><button id="imp">Відкрити файл</button></div><p class="mut">«Передати товари» створює файл з вашими товарами і стравами для другого телефона, без щоденника й ваги. Там його відкривають кнопкою «Відкрити файл».</p><input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>`);
   const read=()=>({sex:$('#usex').value,age:num($('#uage').value),h:num($('#uh').value),w:num($('#uw').value),goal,act:+$('#uact').value});
   const ok=x=>x.age>=14&&x.age<=100&&x.h>=120&&x.h<=230&&x.w>=30&&x.w<=300;
   const pv=()=>{const x=read(),good=ok(x);$('#gl').querySelectorAll('[data-k]').forEach(b=>b.querySelector('strong').textContent=good?r0(plan({...x,goal:b.dataset.k}).kcal):'');
@@ -324,12 +440,24 @@ function openSettings(){
     const g=plan(x);$('#pv').innerHTML=`<p>На день: білки ${r0(g.p)} г, жири ${r0(g.f)} г, вуглеводи ${r0(g.c)} г.</p>${g.note?`<p class="bad">${g.note}</p>`:''}`};pv();
   $('#uf').oninput=pv;$('#gl').onclick=ev=>{const b=ev.target.closest('[data-k]');if(b){goal=b.dataset.k;press($('#gl'),b);pv()}};
   $('#uf').onsubmit=ev=>{ev.preventDefault();const x=read();if(!ok(x)){pv();return}db.user=x;done()};
-  $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download=`kalorii-${iso(new Date())}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+  const load=(name,data)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+  $('#exp').onclick=()=>load(`kalorii-${iso(new Date())}.json`,db);
+  $('#shr').onclick=async()=>{const data=sharePack(),name='kalorii-tovary.txt';if(!Object.keys(data.foods).length&&!Object.keys(data.dishes).length){alert('Ще немає товарів, які можна передати.');return}
+    const file=new File([JSON.stringify(data)],name,{type:'text/plain'}); // .txt, бо Android не дає ділитися .json
+    if(navigator.canShare?.({files:[file]}))try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
+    load(name,data)};
   $('#imp').onclick=()=>$('#file').click();
-  $('#file').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;let d;try{d=migrate(JSON.parse(await f.text()))}catch{}
-    if(!valid(d)){alert('Це не копія даних цього додатка.');return}
+  $('#file').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;let d;try{d=migrate(JSON.parse(await f.text()))}catch{}
+    if(d?.type==='kalorii-tovary'){const n=mergePack(d);save();alert(n?`Додано товарів і страв: ${n}.`:'Нових товарів у файлі немає.');return}
+    if(!valid(d)){alert('Це не файл цього додатка.');return}
     if(confirm('Замінити всі поточні дані на цьому телефоні даними з копії?')){db=d;done()}};
 }
+const sharePack=()=>({type:'kalorii-tovary',foods:db.foods,dishes:db.dishes});
+function mergePack(d){ // своє не перезаписуємо, крім приблизних даних
+  let n=0;const own=(o,k)=>Object.hasOwn(o,k)?o[k]:null;
+  for(const [k,x] of Object.entries(obj(d.foods)?d.foods:{})){const o=own(db.foods,k);if(k!=='__proto__'&&okX(x)&&typeof x.name==='string'&&(!o||o.approx&&!x.approx)){db.foods[k]=x;n++}}
+  for(const [k,x] of Object.entries(obj(d.dishes)?d.dishes:{}))if(k!=='__proto__'&&obj(x)&&typeof x.name==='string'&&okItems(x.items)&&x.items.length&&!own(db.dishes,k)){db.dishes[k]={...x,id:k};n++}
+  return n}
 
 $('#meals').onclick=e=>{const b=e.target.closest('[data-e]'),a=e.target.closest('[data-add]');if(b)openPortion(entries()[b.dataset.e].x,{},+b.dataset.e);else if(a)openFind({meal:+a.dataset.add})};
 $('#sum').onclick=e=>{if(e.target.id==='setup')openSettings()};
