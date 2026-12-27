@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Калорії</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Калорії">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#1d1119" media="(prefers-color-scheme:dark)">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--soft:#f5f1f5;--ink:#2a1622;--mut:#75626e;--main:#9b1b5a;--on:#fff;--p:#9b1b5a;--f:#d3921a;--c:#54823f;--m0:#9b1b5a;--m1:#c75a8d;--m3:#e3a3c1;--m2:#5d2142;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#1d1119;--soft:#2e1e28;--ink:#f8edf3;--mut:#bda5b2;--main:#f07fb0;--on:#33051c;--p:#f07fb0;--f:#ecb64c;--c:#93c47d;--m0:#f07fb0;--m1:#b95685;--m3:#7f3a5b;--m2:#f7c6dc;--bad:#ff9d94}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Onest,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 20px calc(120px + env(safe-area-inset-bottom))}
+h1,h2,h3,p{margin:0}h1{font-size:1.25rem;font-weight:600}h3{font-size:1rem;font-weight:600}b,strong{font-weight:600}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:var(--soft);border-radius:14px;padding:10px 14px;min-height:44px}
+button.go{background:var(--main);color:var(--on);font-weight:600;border-radius:17px;min-height:54px}
+button.txt{background:none;color:var(--main);font-weight:500;padding:8px 0}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+input,select{width:100%;min-height:48px;padding:10px 13px;border:1px solid transparent;border-radius:14px;background:var(--soft)}
+label{display:block;font-size:.85rem;color:var(--mut)}label input,label select{margin-top:4px;color:var(--ink);font-size:1.05rem}
+.r{display:flex;align-items:center;gap:10px}.sp{justify-content:space-between}.grow{flex:1;min-width:0}
+.mut{color:var(--mut);font-size:.85rem}.bad{color:var(--bad)}.tn{font-variant-numeric:tabular-nums}
+.round{width:44px;height:44px;padding:0;border-radius:50%;color:var(--main);font-size:1.5rem;line-height:1;flex:none}
+.week{display:grid;grid-template-columns:repeat(7,1fr);margin:14px -4px 16px}
+.week button{background:none;padding:2px 0;font-size:.75rem;color:var(--mut)}
+.week b{display:grid;place-items:center;width:36px;height:36px;margin:3px auto 0;border-radius:50%;font-size:.95rem;font-weight:500;color:var(--ink)}
+.week .now b{box-shadow:inset 0 0 0 2px var(--soft)}.week [aria-pressed=true] b{background:var(--ink);color:var(--bg)}
+.left{font-size:3.6rem;font-weight:700;line-height:1;letter-spacing:-.03em}
+.day{display:flex;gap:3px;height:26px;border-radius:9px;background:var(--soft);overflow:hidden;margin:14px 0 6px}.day i{display:block;flex:none}
+.mac{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0 0;font-size:.82rem}.mac strong{display:block;font-size:1.18rem;white-space:nowrap}.mac strong .mut{font-weight:400;font-size:.8rem}
+.t{height:5px;border-radius:3px;background:var(--soft);margin-top:5px;overflow:hidden}.t i{display:block;height:100%;border-radius:3px}
+.mac.ex strong{font-size:1rem;font-weight:500;white-space:normal}
+.meal{margin-top:20px}.dot{width:10px;height:10px;border-radius:3px;flex:none}
+.item{display:flex;width:100%;gap:12px;justify-content:space-between;align-items:center;text-align:left;background:none;border-radius:8px;padding:7px 0}
+.item>span:first-child{overflow-wrap:anywhere}.item small{display:block;color:var(--mut);font-size:.82rem}.item .n{white-space:nowrap;color:var(--mut)}
+.bot{position:fixed;inset:auto 0 0;background:var(--bg);padding:10px 20px calc(16px + env(safe-area-inset-bottom))}
+.bot .r{max-width:480px;margin:auto}.bot button{flex:1;min-height:54px;border-radius:17px;font-weight:600}.bot .go{flex:1.5;display:flex;align-items:center;justify-content:center;gap:9px}
+dialog{width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;background:var(--bg);color:var(--ink);padding:calc(12px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));overflow:auto}
+#dlg>*{max-width:480px;margin-left:auto;margin-right:auto}
+h2{font-size:1.65rem;line-height:1.15;font-weight:700;overflow-wrap:anywhere;padding:10px 0 4px}
+video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:22px;background:#000;display:block;margin:12px 0}
+.step{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:20px;padding:10px;margin-top:18px}
+.step button{width:52px;height:52px;background:var(--bg);color:var(--main);font-size:1.6rem;flex:none}
+.step input{text-align:center;font-size:2.4rem;font-weight:700;padding:0;background:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.chips button{font-size:.9rem}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.goal{display:flex;width:100%;justify-content:space-between;align-items:center;text-align:left;border-radius:16px;padding:12px 15px;margin-top:8px}.goal strong{font-size:1.25rem}.goal[aria-pressed=true]{background:var(--main);color:var(--on)}.goal[aria-pressed=true] .mut{color:inherit}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.g3{grid-template-columns:repeat(3,1fr);gap:8px}
+.big{font-size:2.7rem;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+form>.go,.wide{width:100%;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+  <div class="r sp"><h1 id="title"></h1><div class="r" style="gap:6px"><button class="round" id="prev" aria-label="Попередній тиждень">‹</button><button class="round" id="next" aria-label="Наступний тиждень">›</button><button id="settings">Ціль</button></div></div>
+  <div class="week" id="week"></div>
+  <section id="sum"></section>
+  <div id="meals"></div>
+  <p class="mut" style="margin-top:28px">Дані про товари: <a href="https://world.openfoodfacts.org" style="color:inherit">Open Food Facts</a> (ODbL). Їх вносять волонтери, тож звіряйте з етикеткою.</p>
+</main>
+<div class="bot"><div class="r"><button id="find">Знайти</button><button class="go" id="scan"><svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor" aria-hidden="true"><path d="M0 0h3v18H0zM5 0h1.500v18H5zM8.500 0h3v18h-3zM13.500 0H15v18h-1.500zM17 0h1.500v18H17zM20 0h2v18h-2z"/></svg>Сканувати</button></div></div>
+<dialog id="dlg" aria-labelledby="dt"><button class="txt" id="back">Назад</button><h2 id="dt"></h2><div id="body"></div></dialog>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return Number.isFinite(n)&&n>=0?n:null};
+const r0=n=>Math.round(n),r1=n=>(Math.round(n*10)/10).toLocaleString('uk');
+const KEYS=['kcal','p','f','c'],EXTRA=['sug','salt','fib'],ALL=[...KEYS,...EXTRA];
+const MEALS=['Сніданок','Обід','Вечеря','Перекус'],ORDER=[0,1,3,2],TO=['сніданку','обіду','вечері','перекусу'];
+// [назва, орієнтир на день, чи це верхня межа]: цукор і сіль — довідкові величини ЄС, волокна — мінімум DGE
+const EX={sug:['Цукор',90,true],salt:['Сіль',6,true],fib:['Волокна',30,false]};
+
+/* ---------- розрахунок ---------- */
+const GOALS={keep:['Зберегти вагу',1,1.6,'без змін'],slow:['Схуднути повільно',.9,1.8,'−10% калорій'],lose:['Схуднути',.8,1.8,'−20% калорій'],gain:['Набрати вагу',1.1,1.8,'+10% калорій']};
+const ACT={1.2:'Сидяча робота, без спорту',1.375:'Легка: спорт 1–3 рази на тиждень',1.55:'Середня: спорт 3–5 разів',1.725:'Висока: спорт 6–7 разів',1.9:'Дуже висока: важка фізична робота'};
+function plan(u){ // Mifflin–St Jeor
+  const bmr=10*u.w+6.25*u.h-5*u.age+(u.sex==='m'?5:-161), tdee=bmr*u.act, bmi=u.w/(u.h/100)**2;
+  const losing=u.goal==='slow'||u.goal==='lose';
+  let goal=u.goal,note='';
+  if(u.age<18&&goal!=='keep'){goal='keep';note='До 18 років зміну ваги варто планувати з лікарем, тому показано норму для збереження ваги.'}
+  else if(bmi<18.5&&losing){goal='keep';note='Вага вже нижча за норму, тому дефіцит не застосовано.'}
+  let kcal=tdee*GOALS[goal][1];
+  if(kcal<bmr){kcal=bmr;note='Норму обмежено рівнем базового обміну: їсти менше без лікаря не варто.'}
+  const ref=Math.min(u.w,25*(u.h/100)**2); // щоб не завищувати білок при великій вазі
+  const p=ref*GOALS[goal][2], f=Math.max(ref*.9,kcal*.25/9), c=Math.max(0,(kcal-p*4-f*9)/4);
+  return {kcal,p,f,c,bmr,tdee,bmi,note};
+}
+
+const portion=(x,g)=>Object.fromEntries(ALL.map(k=>[k,(x[k]??0)*g/100]));
+const lacks=(x,k)=>x[k]==null||!!x.part?.includes(k); // даних немає або вони неповні
+function total(items){const t=Object.fromEntries(ALL.map(k=>[k,0])),miss=new Set(),part=new Set();
+  items.forEach((e,i)=>{const v=portion(e.x,e.g);ALL.forEach(k=>t[k]+=v[k]);EXTRA.forEach(k=>{if(lacks(e.x,k)){part.add(k);miss.add(i)}})});return {t,miss:miss.size,part:[...part]}}
+/* страва -> продукт на 100 г готової ваги */
+const rawWeight=d=>d.items.reduce((s,e)=>s+e.g,0);
+function dishFood(d){const {t,part}=total(d.items),w=num(d.weight)||rawWeight(d),n=num(d.portions)||1;
+  const x={dish:d.id,name:d.name,serv:w/n,pack:w,part};ALL.forEach(k=>x[k]=t[k]/w*100);
+  EXTRA.forEach(k=>{if(d.items.every(e=>e.x[k]==null))x[k]=null});return x}
+
+/* ---------- дані ---------- */
+const DB='kalorii2';
+const okX=x=>!!x&&KEYS.every(k=>typeof x[k]==='number'&&x[k]>=0)&&EXTRA.every(k=>x[k]==null||typeof x[k]==='number');
+const okItems=a=>Array.isArray(a)&&a.every(e=>e&&typeof e.g==='number'&&e.g>=0&&okX(e.x));
+const obj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
+const valid=d=>obj(d)&&obj(d.user)&&obj(d.log)&&Object.values(d.log).every(okItems)&&obj(d.foods)&&Object.values(d.foods).every(okX)&&obj(d.dishes)&&Object.values(d.dishes).every(x=>obj(x)&&okItems(x.items)&&x.items.length>0)&&(d.draft==null||obj(d.draft)&&okItems(d.draft.items));
+const migrate=d=>obj(d)&&Array.isArray(d.users)&&Array.isArray(d.log)?{user:d.users[d.cur||0],log:d.log[d.cur||0],foods:d.foods,dishes:{},draft:null}:d; // перша версія мала двох людей
+let db={user:{},log:{},foods:{},dishes:{},draft:null};
+try{const s=migrate(JSON.parse(localStorage.getItem(DB)||localStorage.getItem('kalorii1')));if(valid(s))db=s}catch{}
+function save(){try{localStorage.setItem(DB,JSON.stringify(db))}catch{alert('Не вдалося зберегти дані: браузер заблокував пам’ять або вона заповнена.')}}
+navigator.storage?.persist?.().catch(()=>{});
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+let date=new Date();
+const entries=()=>db.log[iso(date)]||[];
+const hasUser=()=>!!(db.user.w&&db.user.h&&db.user.age);
+
+/* базові продукти на 100 г: [назва, ккал, Б, Ж, В, цукор, волокна, сіль]. USDA та типові значення; вуглеводи без волокон, як на етикетках ЄС */
+const BASE=[
+['Яйце (1 шт ≈ 55 г)',143,12.6,9.5,0.7,0.4,0,0.36], ['Куряче філе, сире',120,22.5,2.6,0,0,0,0.11], ['Куряче філе, готове',165,31,3.6,0,0,0,0.19], ['Індича грудка, сира',114,23.7,1.5,0,0,0,0.28],
+['Свинина нежирна, сира',143,21,6,0,0,0,0.13], ['Яловичина нежирна, сира',137,21.4,5,0,0,0,0.17], ['Лосось, сирий',208,20.4,13.4,0,0,0,0.15], ['Гречка, суха',343,13.3,3.4,61.5,2.6,10,0],
+['Гречка, варена',92,3.4,.6,17.2,0.9,2.7,0.01], ['Рис білий, сухий',365,7.1,.7,78.7,0.1,1.3,0.01], ['Рис білий, варений',130,2.7,.3,27.8,0.1,0.4,0], ['Вівсянка, суха',379,13.2,6.5,57.6,1,10.1,0.02],
+['Макарони, сухі',371,13,1.5,71.5,2.7,3.2,0.02], ['Макарони, варені',158,5.8,.9,29.1,0.6,1.8,0], ['Квасоля, варена',127,8.7,.5,16.4,0.3,6.4,0], ['Сочевиця, варена',116,9,.4,12.2,1.8,7.9,0.01],
+['Картопля, сира',77,2,.1,15.4,0.8,2.1,0.02], ['Картопля, варена',87,1.9,.1,18.3,0.9,1.8,0.01], ['Морква',41,.9,.2,6.8,4.7,2.8,0.17], ['Буряк',43,1.6,.2,6.8,6.8,2.8,0.2],
+['Капуста білокачанна',25,1.3,.1,3.3,3.2,2.5,0.05], ['Цибуля',40,1.1,.1,7.6,4.2,1.7,0.01], ['Помідор',18,.9,.2,2.7,2.6,1.2,0.01], ['Огірок',15,.7,.1,3.1,1.7,0.5,0.01],
+['Перець солодкий',31,1,.3,3.9,3.9,2.1,0.01], ['Броколі',34,2.8,.4,4,1.7,2.6,0.08], ['Гриби печериці',22,3.1,.3,2.3,2,1,0.01], ['Кабачок',17,1.2,.3,2.1,2.1,1,0.02],
+['Яблуко',52,.3,.2,11.4,10.4,2.4,0], ['Банан',89,1.1,.3,20.2,12.2,2.6,0], ['Апельсин',47,.9,.1,9.4,9.4,2.4,0], ['Груша',57,.4,.1,12.1,9.8,3.1,0],
+['Виноград',69,.7,.2,17.2,15.5,0.9,0.01], ['Полуниця',32,.7,.3,5.7,4.9,2,0], ['Чорниця',57,.7,.3,12.1,10,2.4,0], ['Авокадо',160,2,14.7,1.8,0.7,6.7,0.02],
+['Волоський горіх',654,15.2,65.2,7,2.6,6.7,0.01], ['Мигдаль',579,21.2,49.9,9.1,4.4,12.5,0], ['Мед',304,.3,0,82.2,82.1,0.2,0.01], ['Цукор',387,0,0,100,99.8,0,0],
+['Олія соняшникова / оливкова',884,0,100,0,0,0,0], ['Масло вершкове',717,.9,81.1,0.1,0.1,0,0.03], ['Борошно пшеничне',364,10.3,1,73.6,.3,2.7,0], ['Молоко 3,5%',64,3.3,3.5,4.8,4.8,0,.1],
+['Сіль',0,0,0,0,0,0,100], ['Вода',0,0,0,0,0,0,0]
+].map(([name,kcal,p,f,c,sug,fib,salt])=>({name,kcal,p,f,c,sug,fib,salt}));
+
+/* ---------- Open Food Facts ---------- */
+const FIELDS='code,product_name,product_name_de,brands,nutriments,serving_quantity,product_quantity';
+function fromOFF(o,code){
+  const n=o.nutriments||{},brand=[].concat(o.brands||[]).join(', ').replace(/\bxx:/g,'').replace(/[_-]/g,' ');
+  const kj=num(n['energy-kj_100g']??n.energy_100g),na=num(n.sodium_100g);
+  return {code:o.code||code,name:o.product_name_de||o.product_name||'',brand,
+    kcal:num(n['energy-kcal_100g'])??(kj===null?null:kj/4.184),p:num(n.proteins_100g),f:num(n.fat_100g),c:num(n.carbohydrates_100g),
+    sug:num(n.sugars_100g),salt:num(n.salt_100g)??(na===null?null:na*2.5),fib:num(n.fiber_100g),
+    serv:num(o.serving_quantity)||null,pack:num(o.product_quantity)||null};
+}
+const complete=x=>KEYS.every(k=>x[k]!=null);
+async function get(url){const r=await fetch(url,{signal:AbortSignal.timeout(15000)});if(r.status===404)return null;if(!r.ok)throw Error(r.status);return r.json()}
+async function byCode(code){
+  const own=db.foods[code];if(own&&'sug' in own)return own;
+  let j;try{j=await get(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}?fields=${FIELDS}`)}catch(e){if(own)return own;throw e}
+  const x=j?.product?fromOFF(j.product,code):null;
+  return own?{...own,sug:x?.sug??null,salt:x?.salt??null,fib:x?.fib??null}:x; // збережене першою версією доповнюємо
+}
+async function byName(q){
+  const clean=q.replace(/[^\p{L}\p{N}\s]/gu,' ').trim();if(!clean)return [];
+  const j=await get('https://search.openfoodfacts.org/search?'+new URLSearchParams({q:clean+' countries:"en:germany"',langs:'de',page_size:20,fields:FIELDS}));
+  return (j?.hits||[]).map(o=>fromOFF(o)).filter(x=>x.name);
+}
+
+/* ---------- головний екран ---------- */
+const bar=(v,g,col)=>`<div class="t"><i style="width:${g?Math.min(100,v/g*100):0}%;background:${col}"></i></div>`;
+const extras=(t,part=[])=>`<div class="mac ex">${EXTRA.map(k=>{const [n,lim,max]=EX[k],over=max&&t[k]>lim;return `<div>${n}<strong class="${over?'bad':''}">${part.includes(k)?'від ':''}${r1(t[k])} <span class="mut">${max?'до':'з'} ${lim} г</span></strong>${bar(t[k],lim,over?'var(--bad)':'var(--mut)')}</div>`}).join('')}</div>`;
+function render(){
+  const list=entries(),now=iso(new Date()),{t,miss,part}=total(list);
+  $('#title').textContent=iso(date)===now?'Сьогодні':date.toLocaleDateString('uk',{day:'numeric',month:'long'});
+  const mon=new Date(date.getFullYear(),date.getMonth(),date.getDate()-(date.getDay()+6)%7);
+  $('#week').innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map((n,i)=>{const d=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i);return `<button data-d="${iso(d)}" class="${iso(d)===now?'now':''}" aria-pressed="${iso(d)===iso(date)}" aria-label="${d.toLocaleDateString('uk',{weekday:'long',day:'numeric',month:'long'})}">${n}<b>${d.getDate()}</b></button>`}).join('');
+  const g=hasUser()?plan(db.user):null,left=g?r0(g.kcal)-r0(t.kcal):0,scale=Math.max(g?g.kcal:0,t.kcal)||1;
+  const per=MEALS.map((_,m)=>list.filter(e=>e.m===m).reduce((s,e)=>s+portion(e.x,e.g).kcal,0));
+  const mac=(n,k)=>`<div>${n}<strong>${r0(t[k])} <span class="mut">${g?`з ${r0(g[k])} г`:'г'}</span></strong>${g?bar(t[k],g[k],`var(--${k})`):''}</div>`;
+  $('#sum').innerHTML=(g?`<div class="r sp" style="align-items:end"><div><div class="mut">${left>=0?'Ще можна з’їсти':'Понад норму'}</div><div class="left">${Math.abs(left)}</div></div><div class="mut">${r0(t.kcal)} з ${r0(g.kcal)} ккал</div></div><div class="day">${ORDER.filter(m=>per[m]).map(m=>`<i style="width:calc(${per[m]/scale*100}% - 3px);background:var(--m${m})"></i>`).join('')}</div>`
+    :`<div class="mut">З’їдено, ккал</div><div class="left">${r0(t.kcal)}</div><button class="go wide" id="setup">Розрахувати мою норму</button>`)
+    +`<div class="mac">${mac('Білки','p')}${mac('Жири','f')}${mac('Вуглеводи','c')}</div>${extras(t,part)}${miss?`<p class="mut" style="margin-top:10px">«Від» означає, що сума може бути більшою: не для всіх продуктів є дані (без повних даних: ${miss}).</p>`:''}`;
+  $('#meals').innerHTML=ORDER.map(m=>`<section class="meal"><div class="r sp"><div class="r"><i class="dot" style="background:var(--m${m})"></i><h3>${MEALS[m]}</h3><span class="mut">${per[m]?r0(per[m])+' ккал':'ще порожньо'}</span></div><button class="round" data-add="${m}" aria-label="Додати до ${TO[m]}">+</button></div>${list.map((e,i)=>e.m!==m?'':`<button class="item" data-e="${i}"><span>${esc(e.x.name)}, ${r1(e.g)} г</span><span class="n tn">${r0(portion(e.x,e.g).kcal)}</span></button>`).join('')}</section>`).join('');
+}
+
+/* ---------- екрани ---------- */
+const dlg=$('#dlg'),body=$('#body');
+let stopCam=()=>{},view=0,goBack=null;
+function open(title,html,back=null){stopCam();view++;goBack=back;$('#dt').textContent=title;body.innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0;return view}
+dlg.addEventListener('close',()=>{if(dlg.open)return;stopCam();view++}); // подія запізнюється, вікно вже могли відкрити знову
+dlg.addEventListener('cancel',e=>{if(goBack){e.preventDefault();goBack()}});
+$('#back').onclick=()=>goBack?goBack():dlg.close();
+const done=()=>{save();dlg.close();render()};
+const press=(box,b)=>box.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+
+/* ctx: {meal} — запис у щоденник, {dish:true} — інгредієнт страви; q і list пам'ятають пошук */
+function openPortion(x,ctx={},edit=null,back=null){ // edit: номер запису або інгредієнта
+  const src=ctx.dish?db.draft.items:entries(),e=edit===null?null:src[edit],h=new Date().getHours();
+  let meal=e&&!ctx.dish?e.m:ctx.meal??(h<11?0:h<16?1:h<21?2:3);
+  const base=total(src.filter((_,i)=>i!==edit)).t.kcal,unit=x.dish?'Порція':null;
+  const chips=[...new Map([[x.serv,unit||'Порція'],[50],[100],[150],[200],[x.pack,x.dish?'Уся страва':'Упаковка']].filter(c=>c[0]).map(c=>[r1(c[0]),c])).values()];
+  open(x.name||'Продукт',`<p class="mut">${x.brand?esc(x.brand)+', ':''}${r0(x.kcal)} ккал на 100 г</p>
+  <form id="pf"><div class="step"><button type="button" data-s="-10" aria-label="Менше на 10">−</button><input id="g" inputmode="decimal" required aria-label="Кількість, г або мл" value="${r1(e?e.g:x.serv||100).replace(/\s/g,'')}"><span class="mut" style="white-space:nowrap">г / мл</span><button type="button" data-s="10" aria-label="Більше на 10">+</button></div>
+  <div class="chips" id="gs">${chips.map(([g,n])=>`<button type="button" data-g="${g}">${n?`${n}, `:''}${r1(g)} г</button>`).join('')}</div>
+  <div id="calc" aria-live="polite"></div>
+  ${ctx.dish?'':`<div class="chips" id="ms">${ORDER.map(i=>`<button type="button" data-m="${i}" aria-pressed="${i===meal}">${MEALS[i]}</button>`).join('')}</div>`}
+  <button class="go" id="ok"></button></form><div class="r sp" style="margin-top:8px">${e?'<button class="txt bad" id="del">Видалити</button>':x.dish?'':'<button class="txt" id="fix">Виправити дані з етикетки</button>'}</div>`,back);
+  const label=()=>$('#ok').textContent=e?'Зберегти':ctx.dish?'Додати до страви':'Додати до '+TO[meal];
+  const calc=()=>{const g=num($('#g').value)||0,v=portion(x,g);
+    const cell=(n,k,d=r1(v[k]))=>`<div>${n}<strong>${x[k]==null?'немає даних':(x.part?.includes(k)?'від ':'')+d+' г'}</strong></div>`;
+    $('#calc').innerHTML=`<span class="big">${r0(v.kcal)}</span> ккал<div class="mac">${cell('Білки','p')}${cell('Жири','f')}${cell('Вуглеводи','c')}</div><div class="mac ex">${EXTRA.map(k=>cell(EX[k][0],k)).join('')}</div>${ctx.dish||!hasUser()?'':(l=>`<p class="mut" style="margin-top:14px">${l>=0?`Після цього залишиться ${l} ккал на день.`:`Це на ${-l} ккал більше за денну норму.`}</p>`)(r0(plan(db.user).kcal)-r0(base+v.kcal))}`;
+    $('#gs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(b.dataset.g-g)<.06))};
+  label();calc();$('#g').oninput=calc;
+  body.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{$('#g').value=r1(Math.max(0,(num($('#g').value)||0)+ +b.dataset.s)).replace(/\s/g,'');calc()});
+  $('#gs').onclick=ev=>{const b=ev.target.closest('[data-g]');if(b){$('#g').value=r1(+b.dataset.g).replace(/\s/g,'');calc()}};
+  if(!ctx.dish)$('#ms').onclick=ev=>{const b=ev.target.closest('[data-m]');if(b){meal=+b.dataset.m;press($('#ms'),b);label()}};
+  const put=n=>{const l=[...src];if(edit===null)l.push(n);else if(n)l[edit]=n;else l.splice(edit,1);
+    if(ctx.dish){db.draft.items=l;save();openDish()}else{db.log[iso(date)]=l;done()}};
+  $('#pf').onsubmit=ev=>{ev.preventDefault();const g=num($('#g').value);if(!g){$('#g').focus();return}
+    if(!x.dish){const k=x.code||'n:'+x.name;delete db.foods[k];db.foods[k]=x} // останні — першими в пошуку
+    put(ctx.dish?{x,g}:{x,g,m:meal})};
+  if(e)$('#del').onclick=()=>put(null);else if(!x.dish)$('#fix').onclick=()=>openManual(x,'',ctx,()=>openPortion(x,ctx,null,back));
+}
+function openManual(x={},msg='',ctx={},back=null){
+  const f=(k,l,req=true)=>`<label>${l}<input id="n${k}" inputmode="decimal" ${req?'required':'placeholder="необов’язково"'} value="${x[k]==null?'':String(Math.round(x[k]*100)/100).replace('.',',')}"></label>`;
+  open('Дані з етикетки',`${msg?`<p>${esc(msg)}</p>`:''}<form id="mf"><label style="margin-top:14px">Назва<input id="nn" required value="${esc(x.name)}"></label>
+  <p class="mut" style="margin-top:14px">На 100 г або 100 мл, у тому ж порядку, що й на упаковці:</p><div class="grid">${f('kcal','Brennwert, ккал')}${f('f','Fett, жири')}${f('c','Kohlenhydrate, вуглеводи')}${f('sug','davon Zucker, цукор',false)}${f('fib','Ballaststoffe, волокна',false)}${f('p','Eiweiß, білки')}${f('salt','Salz, сіль',false)}</div><p class="bad" id="me" role="alert"></p><button class="go">Далі</button></form>`,back);
+  $('#mf').onsubmit=ev=>{ev.preventDefault();const y={...x,name:$('#nn').value.trim()};ALL.forEach(k=>y[k]=num($('#n'+k).value));
+    const err=m=>$('#me').textContent=m;
+    if(!y.name||!complete(y))return err('Заповніть назву, калорії, жири, вуглеводи та білки.');
+    if(y.kcal>900||y.p+y.f+y.c+(y.fib||0)+(y.salt||0)>105)return err('Числа завеликі для 100 г. Перевірте, чи не ввели кДж замість ккал.');
+    if((y.sug||0)>y.c)return err('Цукор входить до вуглеводів, тож не може бути більшим за них.');
+    if(y.code)db.foods[y.code]=y;save();openPortion(y,ctx,null,()=>openManual(y,'',ctx,back))};
+}
+function choose(x,ctx,back){complete(x)&&x.name?openPortion(x,ctx,null,back):openManual(x,'У базі бракує частини даних. Допишіть їх з етикетки.',ctx,back)}
+
+function openFind(ctx={}){
+  const toList=()=>openFind(ctx);
+  const v=open(ctx.dish?'Додати інгредієнт':'Знайти',`<form id="sf" class="r" style="margin-top:8px"><input id="q" class="grow" type="search" aria-label="Назва продукту" placeholder="Гречка, Magerquark…" autocomplete="off" value="${esc(ctx.q)}"><button class="go" style="margin:0;width:auto;min-height:48px">Шукати</button></form>
+  <div class="chips"><button id="fs">Сканувати</button><button id="man">Ввести з етикетки</button>${ctx.dish?'':'<button id="nd">Створити страву</button>'}</div><p class="mut">Магазинні товари шукайте німецькою, кнопкою «Шукати».</p><div id="res" style="margin-top:8px"></div>`,ctx.dish?openDish:null);
+  let shown=[];
+  const show=(l,note='')=>{shown=ctx.list=l;ctx.note=note;$('#res').innerHTML=(note?`<p>${esc(note)}</p>`:'')+l.map((x,i)=>`<div class="r"><button class="item grow" data-i="${i}"><span>${esc(x.name)}${x.dish?'<small>Моя страва</small>':x.brand?`<small>${esc(x.brand)}</small>`:''}</span><span class="n tn">${x.kcal==null?'':r0(x.kcal)}</span></button>${x.dish&&!ctx.dish?`<button class="txt" data-ed="${i}" aria-label="Змінити страву ${esc(x.name)}">Змінити</button>`:''}</div>`).join('')};
+  const local=q=>{const s=q.toLowerCase().trim(),mine=[...Object.values(db.dishes).reverse().map(dishFood),...Object.values(db.foods).reverse()],names=new Set(mine.map(x=>x.name));
+    return [...mine,...BASE.filter(x=>!names.has(x.name))].filter(x=>!s||(x.name+' '+(x.brand||'')).toLowerCase().includes(s)).slice(0,30)};
+  ctx.q&&ctx.list?show(ctx.list,ctx.note==='Шукаю…'?'':ctx.note):show(local(''));
+  $('#q').oninput=()=>{ctx.q=$('#q').value;show(local(ctx.q))};
+  $('#res').onclick=ev=>{const b=ev.target.closest('[data-i]'),d=ev.target.closest('[data-ed]');if(b)choose(shown[b.dataset.i],ctx,toList);else if(d)editDish(shown[d.dataset.ed].dish)};
+  $('#man').onclick=()=>openManual({name:$('#q').value},'',ctx,toList);
+  $('#fs').onclick=()=>openScan(ctx,toList);
+  if(!ctx.dish)$('#nd').onclick=()=>{db.draft??={name:'',items:[],weight:'',portions:''};openDish()};
+  $('#sf').onsubmit=async ev=>{ev.preventDefault();const q=ctx.q=$('#q').value.trim();if(!q)return;const mine=local(q);show(mine,'Шукаю…');
+    let l=[],note='';try{l=await byName(q);if(!l.length&&!mine.length)note='Нічого не знайдено. Спробуйте німецьку назву або введіть дані з етикетки.'}catch{note='База товарів зараз не відповідає. Перевірте інтернет або введіть дані з етикетки.'}
+    if(v!==view||$('#q').value.trim()!==q)return;const have=new Set(mine.map(x=>x.code));show([...mine,...l.filter(x=>!have.has(x.code))],note)};
+}
+
+/* ---------- страви ---------- */
+function editDish(id){
+  if(db.draft?.items.length&&db.draft.id!==id&&!confirm('Є незбережена страва «'+(db.draft.name||'без назви')+'». Відкинути її?'))return;
+  if(db.draft?.id!==id)db.draft=structuredClone(db.dishes[id]);save();openDish();
+}
+function openDish(){
+  const d=db.draft,home=()=>openFind();
+  open(d.id?'Змінити страву':'Нова страва',`<form id="df"><label style="margin-top:8px">Назва<input id="dn" required maxlength="60" placeholder="Борщ" value="${esc(d.name)}"></label>
+  <div class="r sp" style="margin-top:18px"><h3>Інгредієнти</h3><span class="mut">${d.items.length?`разом ${r1(rawWeight(d))} г`:''}</span></div>
+  ${d.items.map((e,i)=>`<button type="button" class="item" data-n="${i}"><span>${esc(e.x.name)}, ${r1(e.g)} г</span><span class="n tn">${r0(portion(e.x,e.g).kcal)}</span></button>`).join('')||'<p class="mut" style="margin:8px 0">Додайте все, що кладете в страву, разом з олією та сіллю.</p>'}
+  <div class="chips"><button type="button" id="ai">Додати інгредієнт</button><button type="button" id="as">Сканувати</button></div>
+  <div class="grid"><label>Вага готової страви, г<input id="dw" inputmode="decimal" placeholder="${d.items.length?r1(rawWeight(d)):'необов’язково'}" value="${esc(d.weight)}"></label><label>Скільки порцій<input id="dp" inputmode="decimal" placeholder="1" value="${esc(d.portions)}"></label></div>
+  <p class="mut">Зважте готову страву без посуду: вода википає, і на 100 г калорій стає більше. Якщо не зважили, рахую за вагою інгредієнтів.</p>
+  <div id="dc" aria-live="polite" style="margin-top:16px"></div><p class="bad" id="de" role="alert"></p><button class="go">Зберегти страву</button></form>
+  <button class="txt bad" id="dx">${d.id?'Видалити страву':'Відкинути чернетку'}</button>`,home);
+  const calc=()=>{if(!d.items.length){$('#dc').innerHTML='';return}const x=dishFood(d),v=portion(x,x.serv);
+    $('#dc').innerHTML=`<span class="big">${r0(v.kcal)}</span> ккал у порції ${r0(x.serv)} г<p class="mut">${r0(x.kcal)} ккал на 100 г</p><div class="mac">${[['Білки','p'],['Жири','f'],['Вуглеводи','c']].map(([n,k])=>`<div>${n}<strong>${r1(v[k])} г</strong></div>`).join('')}</div><div class="mac ex">${EXTRA.map(k=>`<div>${EX[k][0]}<strong>${x[k]==null?'немає даних':(x.part.includes(k)?'від ':'')+r1(v[k])+' г'}</strong></div>`).join('')}</div>`};calc();
+  $('#df').oninput=()=>{d.name=$('#dn').value;d.weight=$('#dw').value;d.portions=$('#dp').value;save();calc()};
+  body.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>openPortion(d.items[b.dataset.n].x,{dish:true},+b.dataset.n,openDish));
+  $('#ai').onclick=()=>openFind({dish:true});$('#as').onclick=()=>openScan({dish:true},openDish);
+  $('#dx').onclick=()=>{if(d.id?!confirm('Видалити страву «'+d.name+'»? Записи в щоденнику залишаться.'):d.items.length&&!confirm('Відкинути цю чернетку?'))return;if(d.id)delete db.dishes[d.id];db.draft=null;save();home()};
+  $('#df').onsubmit=ev=>{ev.preventDefault();const err=m=>$('#de').textContent=m,raw=rawWeight(d);d.name=d.name.trim();
+    if(!d.name)return err('Дайте страві назву.');if(!d.items.length)return err('Додайте хоча б один інгредієнт.');
+    if(d.weight.trim()&&!num(d.weight)||d.portions.trim()&&!num(d.portions))return err('Вага і кількість порцій мають бути числами, більшими за нуль.');
+    if(dishFood(d).kcal>900)return err('Вага готової страви замала для цих інгредієнтів. Перевірте число.');
+    d.id??='d'+Date.now();delete db.dishes[d.id];db.dishes[d.id]=d;db.draft=null;save();openPortion(dishFood(d),{},null,home)};
+}
+
+/* ---------- сканер ---------- */
+let zx;
+const loadZX=()=>zx??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.integrity='sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB';s.crossOrigin='anonymous';s.onload=()=>ok(window.ZXing);s.onerror=()=>{zx=null;s.remove();no(Error('scanner'))};document.head.append(s)});
+function nativeReader(){const d=new BarcodeDetector({formats:['ean_13','ean_8','upc_a']});return async v=>(await d.detect(v))[0]?.rawValue}
+function zxingReader(Z){ // iPhone та браузери без BarcodeDetector
+  const m=new Z.MultiFormatReader(),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  m.setHints(new Map([[Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A]],[Z.DecodeHintType.TRY_HARDER,true]]));
+  return v=>{if(!v.videoWidth)return;cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);
+    return m.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))).getText()};
+}
+async function openScan(ctx={},back=null){
+  const v=open('Сканувати',`<video id="cam" playsinline muted></video><p id="st" role="status">Вмикаю камеру…</p><form id="cf" class="r" style="margin-top:14px"><input id="code" class="grow" inputmode="numeric" pattern="[0-9]{8,14}" required aria-label="Номер під штрихкодом" placeholder="Або номер під штрихкодом"><button style="min-height:48px">Знайти</button></form>`,back);
+  let end=false,stream;const again=()=>openScan(ctx,back);
+  stopCam=()=>{end=true;stream?.getTracks().forEach(t=>t.stop());stopCam=()=>{}};
+  const found=async code=>{if(end||v!==view)return;stopCam();navigator.vibrate?.(60);$('#st').textContent='Шукаю '+code+'…';
+    let x;try{x=await byCode(code)}catch{if(v===view)openManual({code},'База товарів не відповідає. Можна ввести дані з етикетки.',ctx,again);return}
+    if(v!==view)return;x?choose(x,ctx,again):openManual({code},'Цього товару ще немає в базі. Введіть дані з етикетки один раз, далі сканер його впізнає.',ctx,again)};
+  $('#cf').onsubmit=ev=>{ev.preventDefault();end=false;found($('#code').value)};
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw Error('nocam');
+    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}},audio:false});
+    if(end||v!==view){st.getTracks().forEach(t=>t.stop());return}
+    stream=st;const cam=$('#cam');cam.srcObject=st;await cam.play();
+    const native='BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('ean_13');
+    if(end||v!==view)return;
+    const detect=native?nativeReader():zxingReader(await loadZX());
+    if(end||v!==view)return;
+    $('#st').textContent='Наведіть камеру на штрихкод.';
+    const tick=async()=>{if(end||v!==view)return;let c;try{c=await detect(cam)}catch{}c?found(c):setTimeout(tick,120)};tick();
+  }catch(e){if(end||v!==view)return;stopCam();$('#cam').hidden=true;
+    $('#st').textContent=e.name==='NotAllowedError'?'Доступ до камери заборонено. Дозвольте його в налаштуваннях браузера або введіть номер.':e.message==='nocam'?'Камера працює лише за адресою https. Введіть номер під штрихкодом.':'Не вдалося запустити сканер. Введіть номер під штрихкодом.'}
+}
+
+/* ---------- ціль ---------- */
+function openSettings(){
+  const u=db.user,opt=(o,s)=>Object.entries(o).map(([k,v])=>`<option value="${k}" ${String(s)===k?'selected':''}>${v}</option>`).join('');let goal=u.goal||'keep';
+  open('Моя ціль',`<form id="uf"><div class="grid g3"><label>Вага, кг<input id="uw" inputmode="decimal" required value="${esc(u.w)}"></label><label>Зріст, см<input id="uh" inputmode="decimal" required value="${esc(u.h)}"></label><label>Вік<input id="uage" inputmode="numeric" required value="${esc(u.age)}"></label></div>
+  <label>Стать для формули<select id="usex">${opt({f:'Жіноча',m:'Чоловіча'},u.sex||'f')}</select></label><label style="margin-top:12px">Активність<select id="uact">${opt(ACT,u.act||1.375)}</select></label>
+  <h3 style="margin-top:20px">Що робимо з вагою?</h3><div id="gl">${Object.entries(GOALS).map(([k,v])=>`<button type="button" class="goal" data-k="${k}" aria-pressed="${k===goal}"><span><b>${v[0]}</b><br><span class="mut">${v[3]}</span></span><strong></strong></button>`).join('')}</div>
+  <div id="pv" aria-live="polite" style="margin-top:14px"></div><button class="go">Зберегти ціль</button></form>
+  <p class="mut" style="margin-top:16px">Формула Міффліна – Сан Жеора дає оцінку. Якщо за 2–3 тижні вага змінюється не так, як треба, скоригуйте ціль. Не підходить для вагітності та годування.</p>
+  <div class="chips"><button id="exp">Зберегти копію даних</button><button id="imp">Відновити</button></div><input type="file" id="file" accept="application/json,.json" hidden>`);
+  const read=()=>({sex:$('#usex').value,age:num($('#uage').value),h:num($('#uh').value),w:num($('#uw').value),goal,act:+$('#uact').value});
+  const ok=x=>x.age>=14&&x.age<=100&&x.h>=120&&x.h<=230&&x.w>=30&&x.w<=300;
+  const pv=()=>{const x=read(),good=ok(x);$('#gl').querySelectorAll('[data-k]').forEach(b=>b.querySelector('strong').textContent=good?r0(plan({...x,goal:b.dataset.k}).kcal):'');
+    if(!good){$('#pv').textContent=x.age&&x.h&&x.w?'Перевірте числа: вік 14–100, зріст 120–230 см, вага 30–300 кг.':'';return}
+    const g=plan(x);$('#pv').innerHTML=`<p>На день: білки ${r0(g.p)} г, жири ${r0(g.f)} г, вуглеводи ${r0(g.c)} г.</p>${g.note?`<p class="bad">${g.note}</p>`:''}`};pv();
+  $('#uf').oninput=pv;$('#gl').onclick=ev=>{const b=ev.target.closest('[data-k]');if(b){goal=b.dataset.k;press($('#gl'),b);pv()}};
+  $('#uf').onsubmit=ev=>{ev.preventDefault();const x=read();if(!ok(x)){pv();return}db.user=x;done()};
+  $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download=`kalorii-${iso(new Date())}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+  $('#imp').onclick=()=>$('#file').click();
+  $('#file').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;let d;try{d=migrate(JSON.parse(await f.text()))}catch{}
+    if(!valid(d)){alert('Це не копія даних цього додатка.');return}
+    if(confirm('Замінити всі поточні дані на цьому телефоні даними з копії?')){db=d;done()}};
+}
+
+$('#meals').onclick=e=>{const b=e.target.closest('[data-e]'),a=e.target.closest('[data-add]');if(b)openPortion(entries()[b.dataset.e].x,{},+b.dataset.e);else if(a)openFind({meal:+a.dataset.add})};
+$('#sum').onclick=e=>{if(e.target.id==='setup')openSettings()};
+$('#week').onclick=e=>{const b=e.target.closest('[data-d]');if(b){const [y,m,d]=b.dataset.d.split('-');date=new Date(y,m-1,d);render()}};
+const shift=n=>{date=new Date(date.getFullYear(),date.getMonth(),date.getDate()+n);render()};
+$('#prev').onclick=()=>shift(-7);$('#next').onclick=()=>shift(7);
+$('#title').onclick=()=>{date=new Date();render()};
+$('#find').onclick=()=>openFind();$('#scan').onclick=()=>openScan();$('#settings').onclick=openSettings;
+let seen=iso(new Date());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;const n=iso(new Date());if(n!==seen){if(iso(date)===seen)date=new Date();seen=n;render()}});
+render();
+</script>
+</body>
+</html>
