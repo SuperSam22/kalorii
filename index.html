@@ -163,12 +163,12 @@ async function byName(q){
 /* ---------- BLS 4.0: типові німецькі продукти без марок ---------- */
 let blsP;
 const loadBLS=()=>blsP??=get('bls.json').then(a=>a.map(([name,kcal,p,f,c,sug,fib,salt])=>({name,brand:'BLS, без марки',kcal,p,f,c,sug,fib,salt}))).catch(e=>{blsP=null;throw e});
-const words=s=>s.toLowerCase().replace(/ß/g,'ss').split(/[^\p{L}]+/u).filter(w=>w.length>2);
+const words=s=>s.toLowerCase().replace(/ß/g,'ss').split(/[^\p{L}-]+/u).filter(w=>w.length>2);
 async function blsFind(q,n){
   const qs=words(q);if(!qs.length)return [];
-  return (await loadBLS()).map(x=>{const ws=words(x.name);let s=0;
-    for(const w of qs)s+=ws[0]===w?5:ws.includes(w)?4:ws.some(v=>v.startsWith(w)||v.endsWith(w))?3:w.length>4&&ws.some(v=>v.length>4&&w.endsWith(v))?2:0; // Magerquark -> Quark
-    return {x,s:s-ws.length*.1,hit:s>0}}).filter(o=>o.hit).sort((a,b)=>b.s-a.s).slice(0,n).map(o=>o.x);
+  return (await loadBLS()).map(x=>{const ws=words(x.name.replace(/\([^)]*\)/g,'').replace(/^Speise(?=quark)/,'')),made=/(^|\s)(mit|aus|im|auf)\s/i;let s=made.test(x.name)&&!made.test(q)?-1.5:0,hit=false; // страви з продуктом — нижче за сам продукт
+    for(const w of qs){const v0=ws[0]===w?5:ws[0]?.endsWith(w)?4.5:ws.includes(w)?4:ws.some(v=>v.endsWith(w))?3:ws.some(v=>v.startsWith(w))?2.5:w.length>4&&ws.some(v=>v.length>4&&w.endsWith(v))?2:0;s+=v0;hit||=v0>0} // Magerquark -> Quark; Quark-Plunder — це вже Plunder
+    return {x,s:s-ws.length*.1,hit}}).filter(o=>o.hit).sort((a,b)=>b.s-a.s).slice(0,n).map(o=>o.x);
 }
 
 /* ---------- фото етикетки: текст розпізнає сам телефон ---------- */
