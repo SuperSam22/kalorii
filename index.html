@@ -39,7 +39,7 @@ label{display:block;font-size:.85rem;color:var(--mut)}label input,label select{m
 .mac.ex strong{font-size:1rem;font-weight:500;white-space:normal}
 .meal{margin-top:20px}.dot{width:10px;height:10px;border-radius:3px;flex:none}
 .item{display:flex;width:100%;gap:12px;justify-content:space-between;align-items:center;text-align:left;background:none;border-radius:8px;padding:7px 0}
-.item>span:first-child{overflow-wrap:anywhere}.item small{display:block;color:var(--mut);font-size:.82rem}.item .n{white-space:nowrap;color:var(--mut)}
+.item>span:not(.n){flex:1;min-width:0;overflow-wrap:anywhere}.th{width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none}.pic{display:block;width:100%;height:200px;border-radius:20px;object-fit:cover;margin-top:12px}.pf{display:flex;align-items:center;gap:12px;margin-top:14px}.pf img{width:76px;height:76px;border-radius:18px;object-fit:cover;flex:none}.item small{display:block;color:var(--mut);font-size:.82rem}.item .n{white-space:nowrap;color:var(--mut)}
 .bot{position:fixed;inset:auto 0 0;background:var(--bg);padding:10px 20px calc(16px + env(safe-area-inset-bottom))}
 .bot .r{max-width:480px;margin:auto}.bot button{flex:1;min-height:54px;border-radius:17px;font-weight:600}.bot .go{flex:1.5;display:flex;align-items:center;justify-content:center;gap:9px}
 dialog{width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;background:var(--bg);color:var(--ink);padding:calc(12px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));overflow:auto}
@@ -62,7 +62,7 @@ form>.go,.wide{width:100%;margin-top:18px}
   <div class="week" id="week"></div>
   <section id="sum"></section>
   <div id="meals"></div>
-  <p class="mut" style="margin-top:28px">Дані про товари: <a href="https://world.openfoodfacts.org" style="color:inherit">Open Food Facts</a> (ODbL), їх вносять волонтери, тож звіряйте з етикеткою. Продукти без марок: <a href="https://www.blsdb.de" style="color:inherit">Bundeslebensmittelschlüssel 4.0</a>, Max Rubner-Institut, 2025, <a href="https://creativecommons.org/licenses/by/4.0/" style="color:inherit">CC BY 4.0</a>, скорочено.</p>
+  <p class="mut" style="margin-top:28px">Дані про товари: <a href="https://world.openfoodfacts.org" style="color:inherit">Open Food Facts</a> (ODbL), їх вносять волонтери, тож звіряйте з етикеткою. Продукти без марок: <a href="https://www.blsdb.de" style="color:inherit">Bundeslebensmittelschlüssel 4.0</a>, Max Rubner-Institut, 2025, <a href="https://creativecommons.org/licenses/by/4.0/" style="color:inherit">CC BY 4.0</a>, скорочено. Спеції: USDA FoodData Central.</p>
 </main>
 <div class="bot"><div class="r"><button id="find">Знайти</button><button class="go" id="scan"><svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor" aria-hidden="true"><path d="M0 0h3v18H0zM5 0h1.500v18H5zM8.500 0h3v18h-3zM13.500 0H15v18h-1.500zM17 0h1.500v18H17zM20 0h2v18h-2z"/></svg>Сканувати</button></div></div>
 <dialog id="dlg" aria-labelledby="dt"><button class="txt" id="back">Назад</button><h2 id="dt"></h2><div id="body"></div></dialog>
@@ -101,7 +101,7 @@ function total(items){const t=Object.fromEntries(ALL.map(k=>[k,0])),miss=new Set
 /* страва -> продукт на 100 г готової ваги */
 const rawWeight=d=>d.items.reduce((s,e)=>s+e.g,0);
 function dishFood(d){const {t,part}=total(d.items),w=num(d.weight)||rawWeight(d),n=num(d.portions)||1;
-  const x={dish:d.id,name:d.name,serv:w/n,pack:w,part,approx:d.items.some(e=>e.x.approx)};ALL.forEach(k=>x[k]=t[k]/w*100);
+  const x={dish:d.id,name:d.name,serv:w/n,pack:w,part,approx:d.items.some(e=>e.x.approx),...(d.img?{img:d.img}:{})};ALL.forEach(k=>x[k]=t[k]/w*100);
   EXTRA.forEach(k=>{if(d.items.every(e=>e.x[k]==null))x[k]=null});return x}
 
 /* ---------- дані ---------- */
@@ -120,21 +120,298 @@ let date=new Date();
 const entries=()=>db.log[iso(date)]||[];
 const hasUser=()=>!!(db.user.w&&db.user.h&&db.user.age);
 
-/* базові продукти на 100 г: [назва, ккал, Б, Ж, В, цукор, волокна, сіль]. USDA та типові значення; вуглеводи без волокон, як на етикетках ЄС */
+/* базові продукти на 100 г: [назва, ккал, Б, Ж, В, цукор, волокна, сіль]. BLS 4.0, спеції та частина зелені — USDA, решта — USDA й типові значення; вуглеводи без волокон, як на етикетках ЄС */
+const GROUPS=["Фрукти", "Овочі", "Крупи й бобові", "Горіхи й насіння", "Спеції"],META=new Map(); // META: група й синоніми для пошуку
 const BASE=[
-['Яйце (1 шт ≈ 55 г)',143,12.6,9.5,0.7,0.4,0,0.36], ['Куряче філе, сире',120,22.5,2.6,0,0,0,0.11], ['Куряче філе, готове',165,31,3.6,0,0,0,0.19], ['Індича грудка, сира',114,23.7,1.5,0,0,0,0.28],
-['Свинина нежирна, сира',143,21,6,0,0,0,0.13], ['Яловичина нежирна, сира',137,21.4,5,0,0,0,0.17], ['Лосось, сирий',208,20.4,13.4,0,0,0,0.15], ['Гречка, суха',343,13.3,3.4,61.5,2.6,10,0],
-['Гречка, варена',92,3.4,.6,17.2,0.9,2.7,0.01], ['Рис білий, сухий',365,7.1,.7,78.7,0.1,1.3,0.01], ['Рис білий, варений',130,2.7,.3,27.8,0.1,0.4,0], ['Вівсянка, суха',379,13.2,6.5,57.6,1,10.1,0.02],
-['Макарони, сухі',371,13,1.5,71.5,2.7,3.2,0.02], ['Макарони, варені',158,5.8,.9,29.1,0.6,1.8,0], ['Квасоля, варена',127,8.7,.5,16.4,0.3,6.4,0], ['Сочевиця, варена',116,9,.4,12.2,1.8,7.9,0.01],
-['Картопля, сира',77,2,.1,15.4,0.8,2.1,0.02], ['Картопля, варена',87,1.9,.1,18.3,0.9,1.8,0.01], ['Морква',41,.9,.2,6.8,4.7,2.8,0.17], ['Буряк',43,1.6,.2,6.8,6.8,2.8,0.2],
-['Капуста білокачанна',25,1.3,.1,3.3,3.2,2.5,0.05], ['Цибуля',40,1.1,.1,7.6,4.2,1.7,0.01], ['Помідор',18,.9,.2,2.7,2.6,1.2,0.01], ['Огірок',15,.7,.1,3.1,1.7,0.5,0.01],
-['Перець солодкий',31,1,.3,3.9,3.9,2.1,0.01], ['Броколі',34,2.8,.4,4,1.7,2.6,0.08], ['Гриби печериці',22,3.1,.3,2.3,2,1,0.01], ['Кабачок',17,1.2,.3,2.1,2.1,1,0.02],
-['Яблуко',52,.3,.2,11.4,10.4,2.4,0], ['Банан',89,1.1,.3,20.2,12.2,2.6,0], ['Апельсин',47,.9,.1,9.4,9.4,2.4,0], ['Груша',57,.4,.1,12.1,9.8,3.1,0],
-['Виноград',69,.7,.2,17.2,15.5,0.9,0.01], ['Полуниця',32,.7,.3,5.7,4.9,2,0], ['Чорниця',57,.7,.3,12.1,10,2.4,0], ['Авокадо',160,2,14.7,1.8,0.7,6.7,0.02],
-['Волоський горіх',654,15.2,65.2,7,2.6,6.7,0.01], ['Мигдаль',579,21.2,49.9,9.1,4.4,12.5,0], ['Мед',304,.3,0,82.2,82.1,0.2,0.01], ['Цукор',387,0,0,100,99.8,0,0],
-['Олія соняшникова / оливкова',884,0,100,0,0,0,0], ['Масло вершкове',717,.9,81.1,0.1,0.1,0,0.03], ['Борошно пшеничне',364,10.3,1,73.6,.3,2.7,0], ['Молоко 3,5%',64,3.3,3.5,4.8,4.8,0,.1],
-['Сіль',0,0,0,0,0,0,100], ['Вода',0,0,0,0,0,0,0]
-].map(([name,kcal,p,f,c,sug,fib,salt])=>({name,kcal,p,f,c,sug,fib,salt}));
+["Яйце (1 шт ≈ 55 г)",143,12.6,9.5,0.7,0.4,0,0.36,"Ei",-1,"яйця"],
+["Куряче філе, сире",120,22.5,2.6,0,0,0,0.11,"Hähnchenbrust, roh",-1],
+["Куряче філе, готове",165,31,3.6,0,0,0,0.19,"Hähnchenbrust, gegart",-1],
+["Індича грудка, сира",114,23.7,1.5,0,0,0,0.28,"Putenbrust, roh",-1],
+["Свинина нежирна, сира",143,21,6,0,0,0,0.13,"Schweinefleisch, mager, roh",-1],
+["Яловичина нежирна, сира",137,21.4,5,0,0,0,0.17,"Rindfleisch, mager, roh",-1],
+["Лосось, сирий",208,20.4,13.4,0,0,0,0.15,"Lachs, roh",-1],
+["Гречка, суха",343,13.3,3.4,61.5,2.6,10,0,"Buchweizen",2],
+["Гречка, варена",92,3.4,0.6,17.2,0.9,2.7,0.01,"Buchweizen, gekocht",2],
+["Рис білий, сухий",365,7.1,0.7,78.7,0.1,1.3,0.01,"Reis, weiß",2],
+["Рис білий, варений",130,2.7,0.3,27.8,0.1,0.4,0,"Reis, weiß, gekocht",2],
+["Вівсянка, суха",379,13.2,6.5,57.6,1,10.1,0.02,"Haferflocken",2],
+["Макарони, сухі",371,13,1.5,71.5,2.7,3.2,0.02,"Nudeln",-1],
+["Макарони, варені",158,5.8,0.9,29.1,0.6,1.8,0,"Nudeln, gekocht",-1],
+["Квасоля, варена",127,8.7,0.5,16.4,0.3,6.4,0,"Bohnen, gekocht",2],
+["Сочевиця, варена",116,9,0.4,12.2,1.8,7.9,0.01,"Linsen, gekocht",2],
+["Картопля, сира",77,2,0.1,15.4,0.8,2.1,0.02,"Kartoffel, roh",1],
+["Картопля, варена",87,1.9,0.1,18.3,0.9,1.8,0.01,"Kartoffel, gekocht",1],
+["Морква",41,0.9,0.2,6.8,4.7,2.8,0.17,"Karotte",1,"Möhre"],
+["Буряк",43,1.6,0.2,6.8,6.8,2.8,0.2,"Rote Bete",1],
+["Капуста білокачанна",25,1.3,0.1,3.3,3.2,2.5,0.05,"Weißkohl",1],
+["Цибуля",40,1.1,0.1,7.6,4.2,1.7,0.01,"Zwiebel",1],
+["Помідор",18,0.9,0.2,2.7,2.6,1.2,0.01,"Tomate",1,"томат"],
+["Огірок",15,0.7,0.1,3.1,1.7,0.5,0.01,"Gurke",1,"огірки"],
+["Перець солодкий",31,1,0.3,3.9,3.9,2.1,0.01,"Paprika",1,"болгарський перці"],
+["Броколі",34,2.8,0.4,4,1.7,2.6,0.08,"Brokkoli",1],
+["Гриби печериці",22,3.1,0.3,2.3,2,1,0.01,"Champignons",1,"шампіньйони"],
+["Кабачок",17,1.2,0.3,2.1,2.1,1,0.02,"Zucchini",1],
+["Яблуко",52,0.3,0.2,11.4,10.4,2.4,0,"Apfel",0],
+["Банан",89,1.1,0.3,20.2,12.2,2.6,0,"Banane",0],
+["Апельсин",47,0.9,0.1,9.4,9.4,2.4,0,"Orange",0,"Apfelsine"],
+["Груша",57,0.4,0.1,12.1,9.8,3.1,0,"Birne",0],
+["Виноград",69,0.7,0.2,17.2,15.5,0.9,0.01,"Weintrauben",0],
+["Полуниця",32,0.7,0.3,5.7,4.9,2,0,"Erdbeere",0,"ягоди"],
+["Чорниця",57,0.7,0.3,12.1,10,2.4,0,"Heidelbeere",0,"лохина ягоди Blaubeere"],
+["Авокадо",160,2,14.7,1.8,0.7,6.7,0.02,"Avocado",0],
+["Волоський горіх",654,15.2,65.2,7,2.6,6.7,0.01,"Walnuss",3],
+["Мигдаль",579,21.2,49.9,9.1,4.4,12.5,0,"Mandeln",3],
+["Мед",304,0.3,0,82.2,82.1,0.2,0.01,"Honig",-1],
+["Цукор",387,0,0,100,99.8,0,0,"Zucker",-1],
+["Олія соняшникова / оливкова",884,0,100,0,0,0,0,"Sonnenblumenöl / Olivenöl",-1],
+["Масло вершкове",717,0.9,81.1,0.1,0.1,0,0.03,"Butter",-1],
+["Борошно пшеничне",364,10.3,1,73.6,0.3,2.7,0,"Weizenmehl",-1],
+["Молоко 3,5%",64,3.3,3.5,4.8,4.8,0,0.1,"Milch 3,5 %",-1],
+["Сіль",0,0,0,0,0,0,100,"Salz",4],
+["Вода",0,0,0,0,0,0,0,"Wasser",-1],
+["Абрикос",42,0.8,0.13,8.22,7.42,1.54,0.01,"Aprikose",0],
+["Ананас",46,0.5,0.1,9.4,9.4,1.4,0.01,"Ananas",0],
+["Айва",53,0.42,0.5,8.2,6.98,5.92,0.01,"Quitte",0],
+["Алича / мірабель",74,0.73,0.2,16.78,14.17,1.7,0,"Mirabelle",0],
+["Вишня",69,0.9,0.5,13.75,12.75,1.1,0,"Sauerkirsche",0],
+["Черешня",70,0.9,0.31,15.33,13.66,1.9,0,"Süßkirsche",0],
+["Гранат",79,0.7,0.6,16.1,16.1,2.24,0.01,"Granatapfel",0],
+["Грейпфрут",35,0.5,0.15,6.5,6.5,0.6,0,"Grapefruit",0],
+["Помело",46,0.9,0.4,7.77,7.77,2.2,0.01,"Pomelo",0],
+["Диня",46,0.51,0.1,10.09,10.07,1.13,0.04,"Honigmelone",0],
+["Диня канталупа",25,0.84,0.19,4.5,4.5,0.8,0.03,"Cantaloupemelone",0],
+["Кавун",35,0.6,0.4,6.96,6.72,0.2,0.01,"Wassermelone",0],
+["Інжир",52,1.3,0.5,9.6,9.6,2.02,0,"Feige",0],
+["Ківі",61,0.9,0.5,10.1,10.1,3.9,0.01,"Kiwi",0],
+["Лайм",28,0.5,0.2,1.9,1.9,1.29,0.01,"Limette",0],
+["Лимон",40,0.7,0.4,3.16,3.16,1.29,0.01,"Zitrone",0],
+["Лічі",83,0.86,0.3,18.4,17.9,1.6,0.01,"Litschi",0],
+["Манго",60,0.7,0.45,12,11,1.7,0.02,"Mango",0],
+["Мандарин",53,1,0.3,10.1,10.1,1.12,0.01,"Mandarine",0],
+["Клементин",48,0.85,0.15,9.19,9.19,1.7,0,"Clementine",0],
+["Кумкват",51,0.65,0.3,10.1,10.1,1.12,0.01,"Kumquat",0],
+["Маракуя",57,0.71,0.2,9.54,9.54,1.4,0.02,"Maracuja",0,"Passionsfrucht"],
+["Нектарин",48,1.06,0.2,9.2,8.2,1.7,0,"Nektarine",0],
+["Персик",39,0.7,0.11,8.02,6.99,1.7,0,"Pfirsich",0],
+["Папая",46,0.7,0.09,9.6,9.6,1.9,0.04,"Papaya",0],
+["Слива",48,0.3,0.17,10.71,8.1,1.7,0,"Pflaume",0],
+["Слива угорка",48,0.3,0.17,10.71,8.1,1.7,0,"Zwetschge",0,"чорнослив свіжий"],
+["Хурма",67,0.7,0.3,14.12,14.12,2.46,0,"Kaki",0],
+["Карамбола",27,1.2,0.5,3.5,3.5,1.9,0.01,"Sternfrucht",0],
+["Гуава",45,0.9,0.5,6,5.82,5.2,0.01,"Guave",0],
+["Фінік свіжий",140,1.5,0.1,31.6,31.5,1.6,0.02,"Dattel, frisch",0],
+["Фізаліс",81,2.3,1.1,14.12,14.12,2.46,0,"Physalis",0],
+["Кокос, м’якоть",378,4.62,36.5,3.5,3.5,8.33,0.09,"Kokosnuss",0],
+["Плантан",130,1.18,0.07,29.5,7.7,2.2,0.01,"Kochbanane",0],
+["Малина",43,1,0.3,5.2,5.2,4.7,0,"Himbeere",0,"ягоди"],
+["Ожина",49,1.3,0.2,10.2,5.4,3.2,0,"Brombeere",0,"ягоди"],
+["Смородина червона",39,1.44,0.2,4.3,4.3,3.5,0.01,"Johannisbeere, rot",0,"порічка ягоди"],
+["Смородина чорна",57,1.38,0.22,8.71,8.71,3.5,0,"Johannisbeere, schwarz",0,"ягоди"],
+["Смородина біла",45,1.1,0.2,6.1,6.1,3.5,0.01,"Johannisbeere, weiß",0,"ягоди"],
+["Аґрус",50,0.88,0.15,9.84,7.23,2.95,0.01,"Stachelbeere",0,"агрус ягоди"],
+["Журавлина",69,0.4,0.7,9.93,9.93,4.9,0.01,"Moosbeere",0,"клюква Cranberry ягоди"],
+["Брусниця",43,0.69,0.53,6.23,6.11,2.89,0.01,"Preiselbeere",0,"ягоди"],
+["Шовковиця",51,1.37,0.39,8.1,8.1,1.7,0.01,"Maulbeere",0,"ягоди"],
+["Обліпиха",51,1.42,3.2,2.4,2.3,3.6,0.01,"Sanddorn",0,"ягоди"],
+["Бузина",72,2.53,1.7,7.83,7.83,3.5,0,"Holunderbeere",0,"ягоди"],
+["Шипшина",111,3.6,0.6,16.2,16.2,6.1,0.06,"Hagebutte",0,"ягоди"],
+["Терен",52,0.75,0.22,7.82,7.82,3.5,0,"Schlehe",0,"ягоди"],
+["Родзинки",288,2.7,1,61.8,60.9,5.4,0.03,"Rosinen",0,"ізюм сухофрукти"],
+["Курага",216,2.66,0.23,44,38.46,6.04,0.01,"Aprikosen, getrocknet",0,"сухофрукти"],
+["Чорнослив",254,2.18,0.38,56.8,38.1,7.1,0.01,"Pflaumen, getrocknet",0,"сухофрукти"],
+["Фініки сушені",356,2.64,0.36,79.3,78.92,11.16,0.01,"Datteln, getrocknet",0,"сухофрукти"],
+["Інжир сушений",276,3.54,1.28,55.17,55.13,13,0.34,"Feigen, getrocknet",0,"сухофрукти"],
+["Артишок",44,2.4,0.12,2.69,2.51,10.79,0.12,"Artischocke",1],
+["Баклажан",19,0.57,0.18,3.02,2.69,1.4,0.01,"Aubergine",1,"синій"],
+["Батат",119,1.63,0.6,25.2,5.5,3.14,0.01,"Süßkartoffel",1,"солодка картопля"],
+["Бруква",22,1.25,0.16,2.3,1.39,2.9,0.03,"Steckrübe",1],
+["Гарбуз",36,1.1,0.13,5.81,5.1,3.43,0,"Kürbis",1],
+["Гарбуз хокайдо",30,1.4,0.2,5.3,4.59,0.78,0.02,"Hokkaido-Kürbis",1],
+["Горошок зелений",88,5.9,0.48,12.3,1.3,5,0.01,"Erbsen, grün",1],
+["Горох цукровий, стручки",38,3.6,0.2,4.4,3.16,2,0.04,"Zuckererbsen",1,"Zuckerschoten"],
+["Імбир свіжий",48,1.92,0.75,6.8,0.53,1.9,0.03,"Ingwer, frisch",1],
+["Капуста цвітна",35,2.42,0.28,5.33,2.16,2.9,0.03,"Blumenkohl",1],
+["Капуста брюссельська",40,4.45,0.34,2.26,1.58,4.4,0.02,"Rosenkohl",1],
+["Капуста червона",28,1.56,0.18,3.73,3.66,2.5,0.03,"Rotkohl",1,"Blaukraut"],
+["Капуста пекінська",18,1.8,0.2,1.38,1.24,1.7,0.03,"Chinakohl",1],
+["Капуста савойська",37,2.78,0.32,4.1,3.5,2.8,0.02,"Wirsing",1],
+["Капуста кале",53,4.16,0.67,3.32,2.64,8.39,0.06,"Grünkohl",1,"кейл"],
+["Капуста пак-чой",16,1.8,0.2,1,0.8,1.7,0.03,"Pak Choi",1,"бок-чой"],
+["Капуста гостроголова",31,1.21,0.18,4.54,4.4,3,0.04,"Spitzkohl",1],
+["Капуста романеско",35,2.42,0.28,5.33,2.16,2.9,0.03,"Romanesco",1],
+["Капуста квашена",23,1.12,0.31,0.99,0.77,2.14,1.19,"Sauerkraut",1],
+["Кольрабі",28,1.94,0.16,3.88,3.7,1.5,0.05,"Kohlrabi",1],
+["Кукурудза солодка",67,3.28,1.23,9.4,3.4,2.8,0.01,"Zuckermais",1],
+["Мангольд",17,1.85,0.28,0.87,0.69,1.8,0.54,"Mangold",1],
+["Окра (бамія)",32,2.1,0.2,3.05,3.05,4.9,0.01,"Okra",1],
+["Пастернак",59,2.69,0.43,9.7,3.06,2.13,0.02,"Pastinake",1],
+["Перець солодкий червоний",36,1.02,0.2,6.19,6.19,2.2,0,"Paprika, rot",1,"болгарський"],
+["Перець солодкий жовтий",28,0.8,0.2,4.42,4.42,2.2,0,"Paprika, gelb",1,"болгарський"],
+["Перець солодкий зелений",38,1.08,0.24,6.88,6.51,2,0.01,"Paprika, grün",1,"болгарський"],
+["Перець чилі свіжий",40,1.87,0.44,6.19,6.19,1.5,0.02,"Chili, frisch",1,"гострий Peperoni"],
+["Корінь петрушки",76,2.88,0.47,13.8,6.05,2.13,0.03,"Wurzelpetersilie",1],
+["Топінамбур",55,2.44,0.41,4,4,12.07,0,"Topinambur",1],
+["Ревінь",20,0.6,0.14,1.36,1.13,3.2,0.01,"Rhabarber",1],
+["Редис",18,1.05,0.14,2.31,2.13,1.5,0.06,"Radieschen",1,"редиска"],
+["Редька",21,1.05,0.15,2.97,1.98,1.2,0.06,"Rettich",1],
+["Ріпа",40,0.99,0.22,6.58,5.67,3.49,0.14,"Weiße Rübe",1],
+["Селера, корінь",30,1.55,0.33,2.77,2.11,4.2,0.19,"Knollensellerie",1],
+["Селера, стебло",17,1.2,0.1,1.5,1.4,2.55,0.2,"Staudensellerie",1,"Stangensellerie"],
+["Спаржа",28,1.96,0.16,3.98,3.8,1.4,0.01,"Spargel",1],
+["Стручкова квасоля",28,2.24,0.24,3.4,2.26,1.89,0,"Grüne Bohnen",1],
+["Боби зелені",63,5.4,0.6,6.2,1.3,5.8,0.05,"Dicke Bohnen",1],
+["Едамаме",146,13,6.8,6.2,1.3,4.2,0.04,"Edamame",1,"соя"],
+["Фенхель",27,1.4,0.2,3.43,2.97,3.3,0.07,"Fenchel",1],
+["Хрін",84,5.88,0.3,11.67,8.25,4.29,0.02,"Meerrettich",1],
+["Часник",97,6.05,0.42,3,2,28.3,0.02,"Knoblauch",1],
+["Цибуля зелена",27,1.9,0.19,3,2.8,2.6,0.03,"Frühlingszwiebeln",1,"Lauchzwiebel"],
+["Цибуля шалот",33,2,0.1,3.2,3.2,5.42,0.03,"Schalotte",1],
+["Цибуля порей",36,2.14,0.25,5,3.8,2.2,0,"Lauch",1,"Porree"],
+["Скорцонера",61,1.39,0.43,8.8,4,5,0.01,"Schwarzwurzel",1],
+["Маніок",146,1,0.23,33.5,1.4,2.89,0,"Maniok",1],
+["Салат листовий",18,1.5,0.22,1.7,1.7,1.4,0.08,"Kopfsalat",1],
+["Салат айсберг",15,0.8,0.2,1.62,1.62,1.8,0.02,"Eisbergsalat",1],
+["Салат романо",14,1.2,0.13,1.3,1.3,1.6,0.02,"Romanasalat",1],
+["Салат польовий",18,1.9,0.36,0.81,0.8,1.8,0.03,"Feldsalat",1,"корн рапунцель"],
+["Рукола",21,3.6,0.4,0,0,1.7,0.07,"Rucola",1],
+["Радичіо",20,1.4,0.25,2.6,1.6,0.9,0.06,"Radicchio",1],
+["Цикорій салатний",20,2.39,0.18,1.3,0.92,1.3,0.12,"Chicorée",1],
+["Ендивій",13,1.25,0.2,0.83,0.83,1.22,0.11,"Endivie",1],
+["Шпинат",18,2.07,0.3,0.93,0.75,1.8,0.12,"Spinat",1],
+["Щавель",25,3.19,0.36,1.16,0.72,1.95,0,"Sauerampfer",1],
+["Петрушка свіжа",33,4.09,0.36,1.31,0.85,4.25,0.31,"Petersilie, frisch",1,"зелень"],
+["Кріп свіжий",48,3.46,1.12,4.92,null,2.1,0.15,"Dill, frisch",1,"зелень укроп"],
+["Кінза свіжа",22,2.13,0.52,0.87,0.87,2.8,0.12,"Koriander, frisch",1,"зелень"],
+["Базилік свіжий",23,3.15,0.64,0.31,0.31,1.6,0.01,"Basilikum, frisch",1,"зелень"],
+["М’ята свіжа",67,3.75,0.94,6.9,null,8,0.08,"Pfefferminze, frisch",1,"зелень Minze"],
+["Розмарин свіжий",121,3.31,5.86,6.6,null,14.1,0.07,"Rosmarin, frisch",1,"зелень"],
+["Чебрець свіжий",107,5.56,1.68,10.4,null,14,0.02,"Thymian, frisch",1,"зелень тим’ян"],
+["Шніт-цибуля",29,2.6,0.74,1.54,1.54,2.6,0.02,"Schnittlauch",1,"зелень"],
+["Черемша",26,1.9,0.19,2.93,2.89,2.18,0.03,"Bärlauch",1,"зелень"],
+["Крес-салат",31,4.2,0.7,0.23,0.23,3.52,0.03,"Gartenkresse",1,"зелень"],
+["Кропива",46,7.37,0.61,1.31,0.85,3.11,0,"Brennnessel",1,"зелень"],
+["Білі гриби",46,5.4,0.4,3.27,0.53,6.02,0.01,"Steinpilze",1,"гриби"],
+["Лисички",26,3.91,0.27,0.55,0.16,3.27,0.01,"Pfifferlinge",1,"гриби"],
+["Гливи",32,3.31,0.22,1.27,1.11,5.85,0.01,"Austernpilze",1,"гриби"],
+["Шиїтаке",30,2.5,0.2,2.38,2.38,4.17,0,"Shiitake",1,"гриби"],
+["Маслюки",31,2.55,0.36,3.27,0.53,4.48,0.01,"Butterpilze",1,"гриби"],
+["Опеньки",37,3.17,0.68,2.9,0.2,5.51,0.1,"Hallimasch",1,"гриби"],
+["Рис бурий, сухий",360,8.38,2.7,73.43,0.73,4,0.01,"Naturreis",2,"коричневий"],
+["Рис пропарений, сухий",333,8.12,1.03,72.1,0.34,1.4,0.01,"Parboiled Reis",2],
+["Пшоно, сухе",352,11.79,3.13,67.6,0.56,3.3,0,"Hirse",2],
+["Булгур, сухий",353,12.4,2,68,1.9,6.7,0.03,"Bulgur",2],
+["Кускус, сухий",350,11.69,1.7,68.92,1.06,6.17,0.02,"Couscous",2],
+["Перловка, суха",313,10.4,1.36,62.6,1.71,4.6,0.01,"Gerstengraupen",2,"перлова крупа Perlgraupen"],
+["Ячна крупа, суха",316,8.5,1.5,62.01,1.71,10.3,0.01,"Gerstengrütze",2],
+["Кукурудзяна крупа, суха",330,8.66,2.82,62.84,1.39,9.42,0,"Maisgrieß",2,"полента Polenta"],
+["Манна крупа, суха",355,10.72,0.88,73.97,0.77,4.06,0,"Weichweizengrieß",2,"манка"],
+["Манка з твердої пшениці, суха",352,13.36,1.48,68.92,1.06,4.84,0,"Hartweizengrieß",2],
+["Пшенична крупа, суха",352,13.36,1.48,68.92,1.06,4.84,0,"Weizengrütze",2],
+["Вівсяна крупа, суха",351,15.9,5.84,53.3,0.74,10.69,0.02,"Hafergrütze",2],
+["Кіноа, суха",361,12.56,6.29,59.65,1.75,7.6,0.01,"Quinoa",2],
+["Амарант, сухий",377,14.04,5.93,62.38,1.3,8.76,0,"Amaranth",2],
+["Полба (спельта), суха",337,14.25,2.45,58.82,1.04,11.53,0,"Dinkel",2],
+["Полба (емер), суха",342,13.09,2.34,63.27,1.11,7.94,0,"Emmer",2,"двозернянка"],
+["Зелена полба, суха",329,11.07,2.68,59.18,2.48,12.16,0,"Grünkern",2],
+["Пшениця, зерно",331,12.81,1.83,59.21,1.05,13.26,0.02,"Weizenkörner",2],
+["Жито, зерно",302,11,1.7,53.84,1.42,13.4,0.01,"Roggenkörner",2],
+["Ячмінь, зерно",332,11.24,2.1,62.6,1.71,8.7,0.04,"Gerstenkörner",2],
+["Овес, зерно",343,11.38,7.09,53.7,1.08,9.3,0.02,"Haferkörner",2],
+["Висівки вівсяні",371,15.6,7.7,53.3,0.74,12.9,0,"Haferkleie",2],
+["Висівки пшеничні",266,17.2,3.95,18.92,1.36,43.16,0,"Weizenkleie",2],
+["Сочевиця, суха",323,23.36,1.7,44.8,1.3,17.6,0.02,"Linsen",2],
+["Сочевиця червона, суха",334,25.6,2.17,48.8,1.2,8.5,0.02,"Rote Linsen",2],
+["Горох, сухий",311,23.02,1.44,40.5,3.3,22.03,0.06,"Erbsen, getrocknet",2],
+["Нут, сухий",317,18.58,5.92,39.6,2.41,15.51,0.06,"Kichererbsen",2],
+["Квасоля червона, суха",316,22.8,0.83,40.3,2.4,24.9,0.06,"Kidneybohnen",2],
+["Квасоля біла, суха",344,22.62,1.6,45.75,2.03,23.24,0.01,"Weiße Bohnen",2],
+["Маш, сухий",292,23.9,1.15,38.7,1.5,15.6,0.04,"Mungbohnen",2],
+["Соя, суха",388,38.2,18.27,6.6,6,21.96,0.01,"Sojabohnen",2],
+["Квасоля лімська, суха",325,20.6,1.4,48.63,1.99,14.2,0.03,"Limabohnen",2],
+["Фундук",667,16.25,63.3,4.2,3.85,7.6,0,"Haselnuss",3],
+["Кеш’ю",618,21.01,47.1,26,6.15,3,0.03,"Cashewkerne",3],
+["Фісташки",599,20.8,51.6,7.6,6.62,10.61,0.73,"Pistazien",3],
+["Арахіс смажений",620,29,49.7,9.9,4.9,8.4,0.01,"Erdnüsse, geröstet",3],
+["Пекан",723,10.97,72,3,2.68,9.46,0.01,"Pekannuss",3],
+["Макадамія",736,8.8,73,5.2,4.1,11.43,0.01,"Macadamianuss",3],
+["Бразильський горіх",704,16.96,68.1,2.8,2.39,5.8,0.06,"Paranuss",3],
+["Кедрові горіхи",660,16.4,61.9,6.2,4,6.4,0.45,"Pinienkerne",3],
+["Насіння соняшнику",564,26.11,47.6,4.8,3.45,5.8,0,"Sonnenblumenkerne",3],
+["Насіння гарбуза",588,35.49,46.34,2.81,1.34,8.66,0.07,"Kürbiskerne",3],
+["Насіння льону",470,22.27,36.5,1.7,1.21,22.7,0.14,"Leinsamen",3],
+["Насіння чіа",479,22.11,32.79,3.66,0.47,40.23,0,"Chiasamen",3],
+["Кунжут",565,20.9,50.4,1.42,1.2,11.18,0.11,"Sesam",3],
+["Мак",528,23.82,42.2,2.99,2.99,20.5,0.05,"Mohn",3],
+["Перець чорний",276,10.4,3.26,38.7,0.64,25.3,0.05,"Pfeffer, schwarz",4],
+["Перець білий",283,10.4,2.12,42.4,null,26.2,0.01,"Pfeffer, weiß",4],
+["Перець чилі мелений",376,12,17.3,29.4,10.3,27.2,0.07,"Chilipulver / Cayennepfeffer",4,"каєнський гострий"],
+["Перець духмяний",348,6.09,8.69,50.5,null,21.6,0.19,"Piment",4,"запашний"],
+["Паприка мелена",319,14.1,12.9,19.1,10.3,34.9,0.17,"Paprikapulver",4],
+["Куркума",291,9.68,3.25,44.4,3.21,22.7,0.07,"Kurkuma",4],
+["Кориця",243,3.99,1.24,27.5,2.17,53.1,0.03,"Zimt",4],
+["Гвоздика",335,5.97,13,31.6,2.38,33.9,0.69,"Nelken",4],
+["Мускатний горіх",506,5.84,36.3,28.5,2.99,20.8,0.04,"Muskatnuss",4],
+["Мускатний цвіт",480,6.71,32.4,30.3,null,20.2,0.2,"Muskatblüte",4,"мацис"],
+["Кардамон",322,10.8,6.7,40.5,null,28,0.04,"Kardamom",4],
+["Імбир мелений",332,8.98,4.24,57.5,3.39,14.1,0.07,"Ingwer, gemahlen",4],
+["Лавровий лист",353,7.61,8.36,48.7,null,26.3,0.06,"Lorbeerblatt",4],
+["Коріандр, насіння",346,12.4,17.8,13.1,null,41.9,0.09,"Koriandersamen",4],
+["Кінза сушена",318,21.9,4.78,41.7,7.27,10.4,0.53,"Korianderblätter, getrocknet",4],
+["Кмин",334,19.8,14.6,11.9,0.64,38,0.04,"Kümmel",4,"тмин"],
+["Зіра (кумин)",428,17.8,22.3,33.7,2.25,10.5,0.42,"Kreuzkümmel",4,"Cumin"],
+["Каррі, порошок",300,14.3,14,2.6,2.6,53.2,0.13,"Currypulver",4,"карі"],
+["Аніс",384,17.6,15.9,35.4,null,14.6,0.04,"Anis",4],
+["Фенхель, насіння",327,15.8,14.9,12.5,null,39.8,0.22,"Fenchelsamen",4],
+["Пажитник (хельба)",334,23,6.41,33.8,null,24.6,0.17,"Bockshornklee",4],
+["Гірчиця, порошок",518,26.1,36.2,15.9,6.79,12.2,0.03,"Senfpulver / Senfkörner",4,"насіння гірчиці"],
+["Шафран",352,11.4,5.85,61.5,null,3.9,0.37,"Safran",4],
+["Часник сушений, порошок",346,16.6,0.73,63.7,2.43,9,0.15,"Knoblauchpulver",4],
+["Цибуля сушена, порошок",337,10.4,1.04,63.9,6.63,15.2,0.18,"Zwiebelpulver",4],
+["Орегано сушений",265,9,4.28,26.4,4.09,42.5,0.06,"Oregano, getrocknet",4],
+["Базилік сушений",244,23,4.07,10.1,1.71,37.7,0.19,"Basilikum, getrocknet",4],
+["Чебрець сушений",285,9.11,7.43,26.9,1.71,37,0.14,"Thymian, getrocknet",4,"тим’ян"],
+["Розмарин сушений",328,4.88,15.2,21.5,null,42.6,0.12,"Rosmarin, getrocknet",4],
+["Майоран сушений",276,12.7,7.04,20.3,4.09,40.3,0.19,"Majoran, getrocknet",4],
+["Шавлія сушена",320,10.6,12.8,20.4,1.71,40.3,0.03,"Salbei, getrocknet",4],
+["Естрагон сушений",342,22.8,7.24,42.8,null,7.4,0.15,"Estragon, getrocknet",4,"тархун"],
+["Чабер сушений",264,6.73,5.91,23,null,45.7,0.06,"Bohnenkraut, getrocknet",4],
+["Петрушка сушена",305,26.6,5.48,23.9,7.27,26.7,1.13,"Petersilie, getrocknet",4],
+["Кріп сушений",315,20,4.36,42.2,null,13.6,0.52,"Dill, getrocknet",4,"укроп"],
+["Кріп, насіння",373,16,14.5,34.1,null,21.1,0.05,"Dillsamen",4],
+["Селера, насіння",442,18.1,25.3,29.6,0.67,11.8,0.4,"Selleriesamen",4],
+].map(([name,kcal,p,f,c,sug,fib,salt,de,g,alt])=>{META.set(name,[de,GROUPS[g],alt].join(' '));return {name,de,kcal,p,f,c,sug,fib,salt}});
+
+/* ---------- пошук двома мовами ---------- */
+const cyr=s=>/[а-яіїєґ]/i.test(s||'');
+const norm=s=>String(s??'').toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'`ʼ]/g,'');
+const names2=x=>x.de||cyr(x.name)?[x.name||'',x.de||'']:['',x.name||'']; // [українська, німецька]
+const sub=x=>[x.dish?'Моя страва':'',x.de,x.brand].filter(Boolean).join(', ');
+function match(l,q){ // кожне слово запиту; точніші збіги вище; «яблука» знаходить «Яблуко»
+  const qs=norm(q).split(/[\s,]+/).filter(Boolean);if(!qs.length)return l;
+  const run=qs=>l.map(x=>{const n=norm(x.name),d=norm(x.de),all=[n,d,norm(x.brand),norm(META.get(x.name))].join(' ');
+    return {x,s:!qs.every(w=>all.includes(w))?0:[n,d].some(t=>t.split(/[^\p{L}]/u)[0]===qs[0])?4:n.startsWith(qs[0])||d.startsWith(qs[0])?3:(' '+all).includes(' '+qs[0])?2:1}}).filter(o=>o.s).sort((a,b)=>b.s-a.s).map(o=>o.x);
+  const r=run(qs);return r.length?r:run(qs.map(w=>w.length>3?w.slice(0,-1):w))}
+const toDe=q=>cyr(q)?match(BASE,q)[0]?.de.replace(/[,/\d].*/,'').trim()||q:q; // німецькі бази української не знають
+
+/* ---------- фото товарів і страв: окреме сховище, у записі лише номер ---------- */
+const pics=new Map(),okPic=(k,v)=>/^p[\w-]{8,40}$/.test(k)&&typeof v==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
+const picDB=new Promise((ok,no)=>{const r=indexedDB.open('kalorii-foto',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+picDB.catch(()=>{});
+const putPics=async o=>{const l=Object.entries(o).filter(([k,v])=>okPic(k,v));if(!l.length)return;const d=await picDB;
+  await new Promise((ok,no)=>{const t=d.transaction('p','readwrite');l.forEach(([k,v])=>t.objectStore('p').put(v,k));t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});l.forEach(([k,v])=>pics.set(k,v))};
+const loadPics=async()=>{const d=await picDB;await new Promise((ok,no)=>{const r=d.transaction('p').objectStore('p').openCursor();r.onerror=()=>no(r.error);r.onsuccess=()=>{const c=r.result;if(!c)return ok();if(okPic(c.key,c.value))pics.set(c.key,c.value);c.continue()}})};
+const pic=(x,cls)=>pics.has(x.img)?`<img class="${cls}" src="${pics.get(x.img)}" alt="">`:'';
+const usedPics=(...src)=>Object.fromEntries([...new Set(JSON.stringify(src).match(/"img":"p[\w-]+"/g)||[])].map(m=>m.slice(7,-1)).filter(k=>pics.has(k)).map(k=>[k,pics.get(k)]));
+async function shrink(file){const i=await createImageBitmap(file,{imageOrientation:'from-image'}),k=Math.min(1,640/Math.max(i.width,i.height)),c=canvas(Math.max(1,Math.round(i.width*k)),Math.max(1,Math.round(i.height*k))),x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(i,0,0,c.width,c.height);i.close();return c.toDataURL('image/jpeg',.75)}
+const picField=what=>`<div class="pf"><span id="fv" style="display:contents"></span><div><button type="button" id="fb"></button> <button type="button" class="txt bad" id="fx">Прибрати</button><p class="mut" id="fs2" role="status">Фото ${what}, за бажанням.</p></div><input type="file" id="fi" accept="image/*" hidden></div>`;
+function bindPic(o,set){ // o.img — номер фото
+  const v=view,draw=()=>{$('#fv').innerHTML=pic(o,'');$('#fb').textContent=pics.has(o.img)?'Змінити фото':'Додати фото';$('#fx').hidden=!pics.has(o.img)};draw();
+  $('#fb').onclick=()=>$('#fi').click();$('#fx').onclick=()=>{delete o.img;set?.();draw()};
+  $('#fi').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;const say=t=>{if(v===view)$('#fs2').textContent=t};say('Зберігаю фото…');
+    let data;try{data=await shrink(f)}catch{return say('Не вдалося відкрити це фото. Спробуйте інше.')}
+    const id='p'+crypto.randomUUID();try{await putPics({[id]:data})}catch{return say('Не вдалося зберегти фото: пам’ять браузера недоступна або заповнена.')}
+    if(v!==view)return;o.img=id;set?.();draw();say('Фото додано.')}}
 
 /* ---------- Open Food Facts ---------- */
 const FIELDS='code,product_name,product_name_de,brands,nutriments,serving_quantity,product_quantity';
@@ -271,7 +548,7 @@ function render(){
   $('#sum').innerHTML=(g?`<div class="r sp" style="align-items:end"><div><div class="mut">${left>=0?'Ще можна з’їсти':'Понад норму'}</div><div class="left">${Math.abs(left)}</div></div><div class="mut">${r0(t.kcal)} з ${r0(g.kcal)} ккал</div></div><div class="day">${ORDER.filter(m=>per[m]).map(m=>`<i style="width:calc(${per[m]/scale*100}% - 3px);background:var(--m${m})"></i>`).join('')}</div>`
     :`<div class="mut">З’їдено, ккал</div><div class="left">${r0(t.kcal)}</div><button class="go wide" id="setup">Розрахувати мою норму</button>`)
     +`<div class="mac">${mac('Білки','p')}${mac('Жири','f')}${mac('Вуглеводи','c')}</div>${extras(t,part)}${miss?`<p class="mut" style="margin-top:10px">«Від» означає, що сума може бути більшою: не для всіх продуктів є дані (без повних даних: ${miss}).</p>`:''}`;
-  $('#meals').innerHTML=ORDER.map(m=>`<section class="meal"><div class="r sp"><div class="r"><i class="dot" style="background:var(--m${m})"></i><h3>${MEALS[m]}</h3><span class="mut">${per[m]?r0(per[m])+' ккал':'ще порожньо'}</span></div><button class="round" data-add="${m}" aria-label="Додати до ${TO[m]}">+</button></div>${list.map((e,i)=>e.m!==m?'':`<button class="item" data-e="${i}"><span>${esc(e.x.name)}, ${r1(e.g)} г</span><span class="n tn">${e.x.approx?'≈ ':''}${r0(portion(e.x,e.g).kcal)}</span></button>`).join('')}</section>`).join('');
+  $('#meals').innerHTML=ORDER.map(m=>`<section class="meal"><div class="r sp"><div class="r"><i class="dot" style="background:var(--m${m})"></i><h3>${MEALS[m]}</h3><span class="mut">${per[m]?r0(per[m])+' ккал':'ще порожньо'}</span></div><button class="round" data-add="${m}" aria-label="Додати до ${TO[m]}">+</button></div>${list.map((e,i)=>e.m!==m?'':`<button class="item" data-e="${i}">${pic(e.x,'th')}<span>${esc(e.x.name)}, ${r1(e.g)} г</span><span class="n tn">${e.x.approx?'≈ ':''}${r0(portion(e.x,e.g).kcal)}</span></button>`).join('')}</section>`).join('');
 }
 
 /* ---------- екрани ---------- */
@@ -290,12 +567,12 @@ function openPortion(x,ctx={},edit=null,back=null){ // edit: номер запи
   let meal=e&&!ctx.dish?e.m:ctx.meal??(h<11?0:h<16?1:h<21?2:3);
   const base=total(src.filter((_,i)=>i!==edit)).t.kcal,unit=x.dish?'Порція':null;
   const chips=[...new Map([[x.serv,unit||'Порція'],[50],[100],[150],[200],[x.pack,x.dish?'Уся страва':'Упаковка']].filter(c=>c[0]).map(c=>[r1(c[0]),c])).values()];
-  open(x.name||'Продукт',`<p class="mut">${x.brand?esc(x.brand)+', ':''}${r0(x.kcal)} ккал на 100 г${x.approx?'. Дані приблизні':''}</p>
+  open(x.name||'Продукт',`<p class="mut">${[x.de,x.brand].filter(Boolean).map(t=>esc(t)+', ').join('')}${r0(x.kcal)} ккал на 100 г${x.approx?'. Дані приблизні':''}</p>${pic(x,'pic')}
   <form id="pf"><div class="step"><button type="button" data-s="-10" aria-label="Менше на 10">−</button><input id="g" inputmode="decimal" required aria-label="Кількість, г або мл" value="${r1(e?e.g:x.serv||100).replace(/\s/g,'')}"><span class="mut" style="white-space:nowrap">г / мл</span><button type="button" data-s="10" aria-label="Більше на 10">+</button></div>
   <div class="chips" id="gs">${chips.map(([g,n])=>`<button type="button" data-g="${g}">${n?`${n}, `:''}${r1(g)} г</button>`).join('')}</div>
   <div id="calc" aria-live="polite"></div>
   ${ctx.dish?'':`<div class="chips" id="ms">${ORDER.map(i=>`<button type="button" data-m="${i}" aria-pressed="${i===meal}">${MEALS[i]}</button>`).join('')}</div>`}
-  <button class="go" id="ok"></button></form><div class="r sp" style="margin-top:8px">${e?'<button class="txt bad" id="del">Видалити</button>':x.dish?'':'<button class="txt" id="fix">Виправити дані з етикетки</button>'}</div>`,back);
+  <button class="go" id="ok"></button></form><div class="r sp" style="margin-top:8px">${e?'<button class="txt bad" id="del">Видалити</button>':x.dish?'':'<button class="txt" id="fix">Змінити назву, фото чи дані</button>'}</div>`,back);
   const label=()=>$('#ok').textContent=e?'Зберегти':ctx.dish?'Додати до страви':'Додати до '+TO[meal];
   const calc=()=>{const g=num($('#g').value)||0,v=portion(x,g);
     const cell=(n,k,d=r1(v[k]))=>`<div>${n}<strong>${x[k]==null?'немає даних':(x.part?.includes(k)?'від ':'')+d+' г'}</strong></div>`;
@@ -317,9 +594,13 @@ function openManual(x={},msg='',ctx={},back=null){
   const f=(k,l,req=true)=>`<label>${l}<input id="n${k}" inputmode="decimal" ${req?'required':'placeholder="необов’язково"'} value="${show(x[k])}"></label>`;
   const v=open('Дані з етикетки',`${msg?`<p>${esc(msg)}</p>`:''}<form id="mf"><button type="button" class="go" id="ph">Сфотографувати таблицю</button><input type="file" id="pi" accept="image/*" hidden>
   <p id="ps" class="mut" role="status" style="margin-top:8px">Зніміть таблицю «Nährwerte» зблизька й рівно. Фото не залишає телефон.</p>
-  <label style="margin-top:14px">Назва<input id="nn" required placeholder="Quark, Vollkornbrot…" value="${esc(x.name)}"></label>
+  <h3 style="margin-top:18px">Товар</h3>
+  <label style="margin-top:8px">Назва українською<input id="nn" placeholder="Сир кисломолочний" value="${esc(names2(x)[0])}"></label>
+  <label style="margin-top:12px">Назва німецькою<input id="nd2" lang="de" placeholder="Quark, Vollkornbrot…" value="${esc(names2(x)[1])}"></label>
+  <p class="mut" style="margin-top:6px">Досить однієї. Якщо вписати обидві, товар знаходитиметься за кожною.</p>${picField('товару')}
   <button type="button" class="txt" id="sim">Підставити зі схожого продукту</button><div id="sl"></div>
   <p class="mut" style="margin-top:10px">На 100 г або 100 мл, у тому ж порядку, що й на упаковці:</p><div class="grid">${f('kcal','Brennwert, ккал')}${f('f','Fett, жири')}${f('c','Kohlenhydrate, вуглеводи')}${f('sug','davon Zucker, цукор',false)}${f('fib','Ballaststoffe, волокна',false)}${f('p','Eiweiß, білки')}${f('salt','Salz, сіль',false)}</div><p class="bad" id="me" role="alert"></p><button class="go">Далі</button></form>`,back);
+  const shot={img:x.img};bindPic(shot);
   let guess=x.approx?KEYS.map(k=>num(show(x[k]))):null; // значення зі схожого продукту
   const read=()=>Object.fromEntries(ALL.map(k=>[k,num($('#n'+k).value)])),say=t=>{if(v===view)$('#ps').textContent=t};
   $('#ph').onclick=()=>$('#pi').click();
@@ -328,38 +609,40 @@ function openManual(x={},msg='',ctx={},back=null){
       ALL.forEach(k=>{if(n)$('#n'+k).value=show(y[k])});if(n)guess=null;
       say(!n?'Не вдалося прочитати таблицю. Спробуйте ближче, рівно й без відблисків.':!complete(y)?`Прочитано ${n} із 7 чисел. Допишіть решту й звірте зі стовпчиком «100 g».`:balanced(y)?`Прочитано ${n} із 7 чисел. Звірте їх зі стовпчиком «100 g».`:'Числа прочитано, але калорії не сходяться з БЖВ. Уважно перевірте кожне.');
     }catch{say('Не вдалося розпізнати фото. Перевірте інтернет або введіть числа вручну.')}finally{if(v===view)$('#ph').disabled=false}};
-  $('#sim').onclick=async()=>{const q=$('#nn').value.trim(),box=$('#sl');if(!q){box.innerHTML='<p class="mut">Спершу впишіть назву, краще німецькою.</p>';$('#nn').focus();return}
+  $('#sim').onclick=async()=>{const q=$('#nd2').value.trim()||toDe($('#nn').value.trim()),box=$('#sl');if(!q){box.innerHTML='<p class="mut">Спершу впишіть назву товару.</p>';$('#nn').focus();return}
     box.innerHTML='<p class="mut">Шукаю схожі…</p>';const [o,b]=await Promise.allSettled([byName(q),blsFind(q,5)]);if(v!==view)return;
     const l=[...(b.value||[]),...(o.value||[]).filter(y=>complete(y)&&y.code!==x.code).slice(0,5)];
-    box.innerHTML=l.length?'<p class="mut">Оберіть найближчий. Порожні поля заповняться приблизними даними.</p>'+l.map((y,i)=>`<button type="button" class="item" data-y="${i}"><span>${esc(y.name)}<small>${esc(y.brand)}</small></span><span class="n tn">${r0(y.kcal)}</span></button>`).join(''):`<p class="mut">${o.reason&&b.reason?'База не відповідає. Перевірте інтернет.':'Схожих не знайдено. Спробуйте простішу назву, наприклад «Quark».'}</p>`;
+    box.innerHTML=l.length?'<p class="mut">Оберіть найближчий. Порожні поля заповняться приблизними даними.</p>'+l.map((y,i)=>`<button type="button" class="item" data-y="${i}"><span>${esc(y.name)}<small>${esc(y.brand)}</small></span><span class="n tn">${r0(y.kcal)}</span></button>`).join(''):`<p class="mut">${o.reason&&b.reason?'База не відповідає. Перевірте інтернет.':'Схожих не знайдено. Впишіть простішу німецьку назву, наприклад «Quark».'}</p>`;
     box.onclick=ev=>{const t=ev.target.closest('[data-y]');if(!t)return;const y=l[t.dataset.y];
       ALL.forEach(k=>{if(guess||num($('#n'+k).value)===null)$('#n'+k).value=show(y[k])});guess=KEYS.map(k=>read()[k]);box.innerHTML=`<p class="mut">Підставлено дані «${esc(y.name)}». Товар буде позначено як приблизний.</p>`}};
-  $('#mf').onsubmit=ev=>{ev.preventDefault();const y={...x,name:$('#nn').value.trim(),...read()};
+  $('#mf').onsubmit=ev=>{ev.preventDefault();const uk=$('#nn').value.trim(),de=$('#nd2').value.trim(),y={...x,name:uk||de,...read()};
+    delete y.de;delete y.img;if(uk&&de&&uk!==de)y.de=de;if(shot.img)y.img=shot.img;
     const err=m=>$('#me').textContent=m;
-    if(!y.name||!complete(y))return err('Заповніть назву, калорії, жири, вуглеводи та білки.');
+    if(!y.name||!complete(y))return err('Заповніть хоча б одну назву, калорії, жири, вуглеводи та білки.');
     if(y.kcal>900||y.p+y.f+y.c+(y.fib||0)+(y.salt||0)>105)return err('Числа завеликі для 100 г. Перевірте, чи не ввели кДж замість ккал.');
     if((y.sug||0)>y.c)return err('Цукор входить до вуглеводів, тож не може бути більшим за них.');
     y.approx=!!guess&&KEYS.every((k,i)=>y[k]===guess[i]);
-    if(y.code)db.foods[y.code]=y;save();openPortion(y,ctx,null,()=>openManual(y,'',ctx,back))};
+    if(y.code)db.foods[y.code]=y;else if(x.name&&x.name!==y.name)delete db.foods['n:'+x.name];save();openPortion(y,ctx,null,()=>openManual(y,'',ctx,back))};
 }
 function choose(x,ctx,back){complete(x)&&x.name?openPortion(x,ctx,null,back):openManual(x,'У базі немає харчової цінності цього товару. Заповніть її один раз, далі додаток пам’ятатиме.',ctx,back)}
 
 function openFind(ctx={}){
   const toList=()=>openFind(ctx);
   const v=open(ctx.dish?'Додати інгредієнт':'Знайти',`<form id="sf" class="r" style="margin-top:8px"><input id="q" class="grow" type="search" aria-label="Назва продукту" placeholder="Гречка, Magerquark…" autocomplete="off" value="${esc(ctx.q)}"><button class="go" style="margin:0;width:auto;min-height:48px">Шукати</button></form>
-  <div class="chips"><button id="fs">Сканувати</button><button id="man">Ввести з етикетки</button>${ctx.dish?'':'<button id="nd">Створити страву</button>'}</div><p class="mut">Магазинні товари шукайте німецькою, кнопкою «Шукати».</p><div id="res" style="margin-top:8px"></div>`,ctx.dish?openDish:null);
+  <div class="chips"><button id="fs">Сканувати</button><button id="man">Ввести з етикетки</button>${ctx.dish?'':'<button id="nd">Створити страву</button>'}</div><p class="mut">Пишіть українською або німецькою. Товари з магазинів знаходить кнопка «Шукати».</p><div class="chips" id="gr">${GROUPS.map(g=>`<button type="button">${g}</button>`).join('')}</div><div id="res" style="margin-top:8px"></div>`,ctx.dish?openDish:null);
   let shown=[];
-  const show=(l,note='')=>{shown=ctx.list=l;ctx.note=note;$('#res').innerHTML=(note?`<p>${esc(note)}</p>`:'')+l.map((x,i)=>`<div class="r"><button class="item grow" data-i="${i}"><span>${esc(x.name)}${x.dish?'<small>Моя страва</small>':x.brand?`<small>${esc(x.brand)}</small>`:''}</span><span class="n tn">${x.kcal==null?'':r0(x.kcal)}</span></button>${x.dish&&!ctx.dish?`<button class="txt" data-ed="${i}" aria-label="Змінити страву ${esc(x.name)}">Змінити</button>`:''}</div>`).join('')};
-  const local=q=>{const s=q.toLowerCase().trim(),mine=[...Object.values(db.dishes).reverse().map(dishFood),...Object.values(db.foods).reverse()],names=new Set(mine.map(x=>x.name));
-    return [...mine,...BASE.filter(x=>!names.has(x.name))].filter(x=>!s||(x.name+' '+(x.brand||'')).toLowerCase().includes(s)).slice(0,30)};
+  const show=(l,note='')=>{shown=ctx.list=l;ctx.note=note;$('#res').innerHTML=(note?`<p>${esc(note)}</p>`:'')+l.map((x,i)=>`<div class="r"><button class="item grow" data-i="${i}">${pic(x,'th')}<span>${esc(x.name)}${sub(x)?`<small>${esc(sub(x))}</small>`:''}</span><span class="n tn">${x.kcal==null?'':r0(x.kcal)}</span></button>${x.dish&&!ctx.dish?`<button class="txt" data-ed="${i}" aria-label="Змінити страву ${esc(x.name)}">Змінити</button>`:''}</div>`).join('')};
+  const local=q=>{const mine=[...Object.values(db.dishes).reverse().map(dishFood),...Object.values(db.foods).reverse()],names=new Set(mine.map(x=>x.name));
+    const l=match([...mine,...BASE.filter(x=>!names.has(x.name))],q);return q.trim()?l:l.slice(0,30)};
   ctx.q&&ctx.list?show(ctx.list,ctx.note==='Шукаю…'?'':ctx.note):show(local(''));
   $('#q').oninput=()=>{ctx.q=$('#q').value;show(local(ctx.q))};
   $('#res').onclick=ev=>{const b=ev.target.closest('[data-i]'),d=ev.target.closest('[data-ed]');if(b)choose(shown[b.dataset.i],ctx,toList);else if(d)editDish(shown[d.dataset.ed].dish)};
-  $('#man').onclick=()=>openManual({name:$('#q').value},'',ctx,toList);
+  $('#gr').onclick=ev=>{const b=ev.target.closest('button');if(b){$('#q').value=b.textContent;$('#q').oninput()}};
+  $('#man').onclick=()=>openManual({name:GROUPS.includes($('#q').value)?'':$('#q').value},'',ctx,toList);
   $('#fs').onclick=()=>openScan(ctx,toList);
   if(!ctx.dish)$('#nd').onclick=()=>{db.draft??={name:'',items:[],weight:'',portions:''};openDish()};
   $('#sf').onsubmit=async ev=>{ev.preventDefault();const q=ctx.q=$('#q').value.trim();if(!q)return;const mine=local(q);show(mine,'Шукаю…');
-    let l=[],note='';const b=await blsFind(q,6).catch(()=>[]);if(v!==view)return;mine.push(...b.filter(x=>!mine.some(y=>y.name===x.name)));try{l=await byName(q);if(!l.length&&!mine.length)note='Нічого не знайдено. Спробуйте німецьку назву або введіть дані з етикетки.'}catch{note='База товарів зараз не відповідає. Перевірте інтернет або введіть дані з етикетки.'}
+    let l=[],note='';const de=toDe(q),b=await blsFind(de,6).catch(()=>[]);if(v!==view)return;mine.push(...b.filter(x=>!mine.some(y=>y.name===x.name)));try{l=await byName(de);if(!l.length&&!mine.length)note='Нічого не знайдено. Спробуйте німецьку назву або введіть дані з етикетки.'}catch{note='База товарів зараз не відповідає. Перевірте інтернет або введіть дані з етикетки.'}
     if(v!==view||$('#q').value.trim()!==q)return;const have=new Set(mine.map(x=>x.code));show([...mine,...l.filter(x=>!have.has(x.code))],note)};
 }
 
@@ -370,9 +653,9 @@ function editDish(id){
 }
 function openDish(){
   const d=db.draft,home=()=>openFind();
-  open(d.id?'Змінити страву':'Нова страва',`<form id="df"><label style="margin-top:8px">Назва<input id="dn" required maxlength="60" placeholder="Борщ" value="${esc(d.name)}"></label>
+  open(d.id?'Змінити страву':'Нова страва',`<form id="df"><label style="margin-top:8px">Назва<input id="dn" required maxlength="60" placeholder="Борщ" value="${esc(d.name)}"></label>${picField('страви')}
   <div class="r sp" style="margin-top:18px"><h3>Інгредієнти</h3><span class="mut">${d.items.length?`разом ${r1(rawWeight(d))} г`:''}</span></div>
-  ${d.items.map((e,i)=>`<button type="button" class="item" data-n="${i}"><span>${esc(e.x.name)}, ${r1(e.g)} г</span><span class="n tn">${r0(portion(e.x,e.g).kcal)}</span></button>`).join('')||'<p class="mut" style="margin:8px 0">Додайте все, що кладете в страву, разом з олією та сіллю.</p>'}
+  ${d.items.map((e,i)=>`<button type="button" class="item" data-n="${i}">${pic(e.x,'th')}<span>${esc(e.x.name)}, ${r1(e.g)} г</span><span class="n tn">${r0(portion(e.x,e.g).kcal)}</span></button>`).join('')||'<p class="mut" style="margin:8px 0">Додайте все, що кладете в страву, разом з олією та сіллю.</p>'}
   <div class="chips"><button type="button" id="ai">Додати інгредієнт</button><button type="button" id="as">Сканувати</button></div>
   <div class="grid"><label>Вага готової страви, г<input id="dw" inputmode="decimal" placeholder="${d.items.length?r1(rawWeight(d)):'необов’язково'}" value="${esc(d.weight)}"></label><label>Скільки порцій<input id="dp" inputmode="decimal" placeholder="1" value="${esc(d.portions)}"></label></div>
   <p class="mut">Зважте готову страву без посуду: вода википає, і на 100 г калорій стає більше. Якщо не зважили, рахую за вагою інгредієнтів.</p>
@@ -380,6 +663,7 @@ function openDish(){
   <button class="txt bad" id="dx">${d.id?'Видалити страву':'Відкинути чернетку'}</button>`,home);
   const calc=()=>{if(!d.items.length){$('#dc').innerHTML='';return}const x=dishFood(d),v=portion(x,x.serv);
     $('#dc').innerHTML=`<span class="big">${r0(v.kcal)}</span> ккал у порції ${r0(x.serv)} г<p class="mut">${r0(x.kcal)} ккал на 100 г</p><div class="mac">${[['Білки','p'],['Жири','f'],['Вуглеводи','c']].map(([n,k])=>`<div>${n}<strong>${r1(v[k])} г</strong></div>`).join('')}</div><div class="mac ex">${EXTRA.map(k=>`<div>${EX[k][0]}<strong>${x[k]==null?'немає даних':(x.part.includes(k)?'від ':'')+r1(v[k])+' г'}</strong></div>`).join('')}</div>`};calc();
+  bindPic(d,save);
   $('#df').oninput=()=>{d.name=$('#dn').value;d.weight=$('#dw').value;d.portions=$('#dp').value;save();calc()};
   body.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>openPortion(d.items[b.dataset.n].x,{dish:true},+b.dataset.n,openDish));
   $('#ai').onclick=()=>openFind({dish:true});$('#as').onclick=()=>openScan({dish:true},openDish);
@@ -441,18 +725,19 @@ function openSettings(){
   $('#uf').oninput=pv;$('#gl').onclick=ev=>{const b=ev.target.closest('[data-k]');if(b){goal=b.dataset.k;press($('#gl'),b);pv()}};
   $('#uf').onsubmit=ev=>{ev.preventDefault();const x=read();if(!ok(x)){pv();return}db.user=x;done()};
   const load=(name,data)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
-  $('#exp').onclick=()=>load(`kalorii-${iso(new Date())}.json`,db);
+  $('#exp').onclick=()=>load(`kalorii-${iso(new Date())}.json`,{...db,photos:usedPics(db)});
   $('#shr').onclick=async()=>{const data=sharePack(),name='kalorii-tovary.txt';if(!Object.keys(data.foods).length&&!Object.keys(data.dishes).length){alert('Ще немає товарів, які можна передати.');return}
     const file=new File([JSON.stringify(data)],name,{type:'text/plain'}); // .txt, бо Android не дає ділитися .json
     if(navigator.canShare?.({files:[file]}))try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
     load(name,data)};
   $('#imp').onclick=()=>$('#file').click();
   $('#file').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;let d;try{d=migrate(JSON.parse(await f.text()))}catch{}
-    if(d?.type==='kalorii-tovary'){const n=mergePack(d);save();alert(n?`Додано товарів і страв: ${n}.`:'Нових товарів у файлі немає.');return}
+    if(d?.type==='kalorii-tovary'){await takePics(d);const n=mergePack(d);save();alert(n?`Додано товарів і страв: ${n}.`:'Нових товарів у файлі немає.');return}
     if(!valid(d)){alert('Це не файл цього додатка.');return}
-    if(confirm('Замінити всі поточні дані на цьому телефоні даними з копії?')){db=d;done()}};
+    if(confirm('Замінити всі поточні дані на цьому телефоні даними з копії?')){await takePics(d);delete d.photos;db=d;done()}};
 }
-const sharePack=()=>({type:'kalorii-tovary',foods:db.foods,dishes:db.dishes});
+const sharePack=()=>({type:'kalorii-tovary',foods:db.foods,dishes:db.dishes,photos:usedPics(db.foods,db.dishes)});
+const takePics=d=>putPics(obj(d.photos)?d.photos:{}).catch(()=>alert('Фото з файлу не збереглися: пам’ять браузера недоступна або заповнена.'));
 function mergePack(d){ // своє не перезаписуємо, крім приблизних даних
   let n=0;const own=(o,k)=>Object.hasOwn(o,k)?o[k]:null;
   for(const [k,x] of Object.entries(obj(d.foods)?d.foods:{})){const o=own(db.foods,k);if(k!=='__proto__'&&okX(x)&&typeof x.name==='string'&&(!o||o.approx&&!x.approx)){db.foods[k]=x;n++}}
@@ -469,6 +754,7 @@ $('#find').onclick=()=>openFind();$('#scan').onclick=()=>openScan();$('#settings
 let seen=iso(new Date());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;const n=iso(new Date());if(n!==seen){if(iso(date)===seen)date=new Date();seen=n;render()}});
 render();
+loadPics().then(()=>{if(pics.size)render()}).catch(()=>{});
 </script>
 </body>
 </html>
