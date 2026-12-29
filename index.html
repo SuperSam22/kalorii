@@ -12,8 +12,8 @@
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#1d1119" media="(prefers-color-scheme:dark)">
 <style>
-:root{color-scheme:light dark;--bg:#fff;--soft:#f5f1f5;--ink:#2a1622;--mut:#75626e;--main:#9b1b5a;--on:#fff;--p:#9b1b5a;--f:#d3921a;--c:#54823f;--m0:#9b1b5a;--m1:#c75a8d;--m3:#e3a3c1;--m2:#5d2142;--bad:#b3261e}
-@media(prefers-color-scheme:dark){:root{--bg:#1d1119;--soft:#2e1e28;--ink:#f8edf3;--mut:#bda5b2;--main:#f07fb0;--on:#33051c;--p:#f07fb0;--f:#ecb64c;--c:#93c47d;--m0:#f07fb0;--m1:#b95685;--m3:#7f3a5b;--m2:#f7c6dc;--bad:#ff9d94}}
+:root{color-scheme:light dark;--bg:#fff;--soft:#f5f1f5;--ink:#2a1622;--mut:#75626e;--main:#9b1b5a;--on:#fff;--p:#9b1b5a;--f:#d3921a;--c:#54823f;--w:#2b7bb0;--m0:#9b1b5a;--m1:#c75a8d;--m3:#e3a3c1;--m2:#5d2142;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#1d1119;--soft:#2e1e28;--ink:#f8edf3;--mut:#bda5b2;--main:#f07fb0;--on:#33051c;--p:#f07fb0;--f:#ecb64c;--c:#93c47d;--w:#7dbde8;--m0:#f07fb0;--m1:#b95685;--m3:#7f3a5b;--m2:#f7c6dc;--bad:#ff9d94}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Onest,system-ui,sans-serif}
 main{max-width:520px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 20px calc(120px + env(safe-area-inset-bottom))}
@@ -40,6 +40,7 @@ label{display:block;font-size:.85rem;color:var(--mut)}label input,label select{m
 .meal{margin-top:20px}.dot{width:10px;height:10px;border-radius:3px;flex:none}
 .item{display:flex;width:100%;gap:12px;justify-content:space-between;align-items:center;text-align:left;background:none;border-radius:8px;padding:7px 0}
 .item>span:not(.n){flex:1;min-width:0;overflow-wrap:anywhere}.th{width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none}.pic{display:block;width:100%;height:200px;border-radius:20px;object-fit:cover;margin-top:12px}.pf{display:flex;align-items:center;gap:12px;margin-top:14px}.pf img{width:76px;height:76px;border-radius:18px;object-fit:cover;flex:none}.item small{display:block;color:var(--mut);font-size:.82rem}.item .n{white-space:nowrap;color:var(--mut)}
+.cups{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0 4px}.cups button{background:none;padding:4px 0;display:grid;place-items:center}.cups svg{width:34px;height:42px}button:disabled{opacity:.45}
 .bot{position:fixed;inset:auto 0 0;background:var(--bg);padding:10px 20px calc(16px + env(safe-area-inset-bottom))}
 .bot .r{max-width:480px;margin:auto}.bot button{flex:1;min-height:54px;border-radius:17px;font-weight:600}.bot .go{flex:1.5;display:flex;align-items:center;justify-content:center;gap:9px}
 dialog{width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;background:var(--bg);color:var(--ink);padding:calc(12px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));overflow:auto}
@@ -62,6 +63,7 @@ form>.go,.wide{width:100%;margin-top:18px}
   <div class="week" id="week"></div>
   <section id="sum"></section>
   <div id="meals"></div>
+  <section id="water" class="meal"></section>
   <p class="mut" style="margin-top:28px">Дані про товари: <a href="https://world.openfoodfacts.org" style="color:inherit">Open Food Facts</a> (ODbL), їх вносять волонтери, тож звіряйте з етикеткою. Продукти без марок: <a href="https://www.blsdb.de" style="color:inherit">Bundeslebensmittelschlüssel 4.0</a>, Max Rubner-Institut, 2025, <a href="https://creativecommons.org/licenses/by/4.0/" style="color:inherit">CC BY 4.0</a>, скорочено. Спеції: USDA FoodData Central.</p>
 </main>
 <div class="bot"><div class="r"><button id="find">Знайти</button><button class="go" id="scan"><svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor" aria-hidden="true"><path d="M0 0h3v18H0zM5 0h1.500v18H5zM8.500 0h3v18h-3zM13.500 0H15v18h-1.500zM17 0h1.500v18H17zM20 0h2v18h-2z"/></svg>Сканувати</button></div></div>
@@ -94,6 +96,9 @@ function plan(u){ // Mifflin–St Jeor
   return {kcal,p,f,c,bmr,tdee,bmi,note};
 }
 
+// DGE: 35 мл води на кг на день (до 19 років 40, після 50 — 30) разом з їжею; EFSA: близько 80% з напоїв
+const waterNeed=u=>{const all=u.w*(u.age<19?40:u.age>50?30:35);return {all,ml:Math.min(3000,Math.max(1500,Math.round(all*.8/50)*50))}};
+
 const portion=(x,g)=>Object.fromEntries(ALL.map(k=>[k,(x[k]??0)*g/100]));
 const lacks=(x,k)=>x[k]==null||!!x.part?.includes(k); // даних немає або вони неповні
 function total(items){const t=Object.fromEntries(ALL.map(k=>[k,0])),miss=new Set(),part=new Set();
@@ -106,10 +111,10 @@ function dishFood(d){const {t,part}=total(d.items),w=num(d.weight)||rawWeight(d)
 
 /* ---------- дані ---------- */
 const DB='kalorii2';
-const okX=x=>!!x&&[x.serv,x.pack].every(v=>v==null||typeof v==='number')&&KEYS.every(k=>typeof x[k]==='number'&&x[k]>=0)&&EXTRA.every(k=>x[k]==null||typeof x[k]==='number');
+const okX=x=>!!x&&[x.serv,x.pack,x.pc].every(v=>v==null||typeof v==='number')&&KEYS.every(k=>typeof x[k]==='number'&&x[k]>=0)&&EXTRA.every(k=>x[k]==null||typeof x[k]==='number');
 const okItems=a=>Array.isArray(a)&&a.every(e=>e&&typeof e.g==='number'&&e.g>=0&&okX(e.x));
 const obj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
-const valid=d=>obj(d)&&obj(d.user)&&obj(d.log)&&Object.values(d.log).every(okItems)&&obj(d.foods)&&Object.values(d.foods).every(okX)&&obj(d.dishes)&&Object.values(d.dishes).every(x=>obj(x)&&okItems(x.items)&&x.items.length>0)&&(d.draft==null||obj(d.draft)&&okItems(d.draft.items));
+const valid=d=>obj(d)&&obj(d.user)&&obj(d.log)&&Object.values(d.log).every(okItems)&&obj(d.foods)&&Object.values(d.foods).every(okX)&&obj(d.dishes)&&Object.values(d.dishes).every(x=>obj(x)&&okItems(x.items)&&x.items.length>0)&&(d.water==null||obj(d.water)&&Object.values(d.water).every(v=>typeof v==='number'&&v>=0&&v<=20000))&&(d.draft==null||obj(d.draft)&&okItems(d.draft.items));
 const migrate=d=>obj(d)&&Array.isArray(d.users)&&Array.isArray(d.log)?{user:d.users[d.cur||0],log:d.log[d.cur||0],foods:d.foods,dishes:{},draft:null}:d; // перша версія мала двох людей
 let db={user:{},log:{},foods:{},dishes:{},draft:null};
 try{const s=migrate(JSON.parse(localStorage.getItem(DB)||localStorage.getItem('kalorii1')));if(valid(s))db=s}catch{}
@@ -413,15 +418,290 @@ function bindPic(o,set){ // o.img — номер фото
     const id='p'+crypto.randomUUID();try{await putPics({[id]:data})}catch{return say('Не вдалося зберегти фото: пам’ять браузера недоступна або заповнена.')}
     if(v!==view)return;o.img=id;set?.();draw();say('Фото додано.')}}
 
+/* ---------- штуки й ложки ---------- */
+// їстівна частина середнього плоду та ложка без гірки, г. Більшість — USDA SR Legacy, решта — типові оцінки
+const UNITS={
+"Яблуко":[["штука",170]],
+"Банан":[["штука",118]],
+"Апельсин":[["штука",131]],
+"Груша":[["штука",178]],
+"Виноград":[["ягода",5],["склянка",150]],
+"Полуниця":[["ягода",12],["склянка",150]],
+"Чорниця":[["склянка",150]],
+"Авокадо":[["штука",136]],
+"Абрикос":[["штука",35]],
+"Ананас":[["кружальце",84],["штука",905]],
+"Айва":[["штука",92]],
+"Алича / мірабель":[["штука",10]],
+"Вишня":[["штука",6],["склянка",155]],
+"Черешня":[["штука",8.2],["склянка",155]],
+"Гранат":[["штука",282]],
+"Грейпфрут":[["штука",246]],
+"Помело":[["штука",609]],
+"Диня":[["скибка",125],["штука",1000]],
+"Диня канталупа":[["скибка",69],["штука",552]],
+"Кавун":[["скибка",286]],
+"Інжир":[["штука",50]],
+"Ківі":[["штука",69]],
+"Лайм":[["штука",67]],
+"Лимон":[["штука",58]],
+"Лічі":[["штука",9.6]],
+"Манго":[["штука",336]],
+"Мандарин":[["штука",88]],
+"Клементин":[["штука",74]],
+"Кумкват":[["штука",19]],
+"Маракуя":[["штука",18]],
+"Нектарин":[["штука",142]],
+"Персик":[["штука",150]],
+"Папая":[["штука",157]],
+"Слива":[["штука",66]],
+"Слива угорка":[["штука",30]],
+"Хурма":[["штука",168]],
+"Карамбола":[["штука",91]],
+"Гуава":[["штука",55]],
+"Фінік свіжий":[["штука",10]],
+"Фізаліс":[["штука",5]],
+"Кокос, м’якоть":[["шматок",45],["штука",397]],
+"Плантан":[["штука",270]],
+"Малина":[["ягода",1.9],["склянка",125]],
+"Ожина":[["склянка",145]],
+"Смородина червона":[["склянка",112]],
+"Смородина чорна":[["склянка",112]],
+"Смородина біла":[["склянка",112]],
+"Аґрус":[["склянка",150]],
+"Журавлина":[["склянка",100]],
+"Брусниця":[["склянка",100]],
+"Шовковиця":[["склянка",140]],
+"Обліпиха":[["склянка",145]],
+"Бузина":[["склянка",145]],
+"Шипшина":[["штука",3],["склянка",120]],
+"Терен":[["штука",4],["склянка",150]],
+"Курага":[["штука",7]],
+"Чорнослив":[["штука",9.5]],
+"Фініки сушені":[["штука",7.1]],
+"Інжир сушений":[["штука",8.4]],
+"Картопля, сира":[["штука",170]],
+"Картопля, варена":[["штука",170]],
+"Морква":[["штука",61]],
+"Буряк":[["штука",82]],
+"Капуста білокачанна":[["листок",23],["головка",908]],
+"Цибуля":[["штука",110]],
+"Помідор":[["штука",123],["чері",17]],
+"Огірок":[["штука",201]],
+"Перець солодкий":[["штука",119]],
+"Броколі":[["суцвіття",11],["головка",300]],
+"Гриби печериці":[["штука",18]],
+"Кабачок":[["штука",196]],
+"Артишок":[["штука",128]],
+"Баклажан":[["штука",458]],
+"Батат":[["штука",130]],
+"Бруква":[["штука",386]],
+"Гарбуз":[["скибка",116]],
+"Гарбуз хокайдо":[["скибка",100],["штука",800]],
+"Горошок зелений":[["склянка",145]],
+"Горох цукровий, стручки":[["стручок",3.4]],
+"Імбир свіжий":[["кружальце",2.2],["ст. ложка",6],["ч. ложка",2]],
+"Капуста цвітна":[["суцвіття",13],["головка",588]],
+"Капуста брюссельська":[["штука",19]],
+"Капуста червона":[["листок",23],["головка",839]],
+"Капуста пекінська":[["листок",25],["головка",800]],
+"Капуста савойська":[["листок",25],["головка",900]],
+"Капуста кале":[["листок",20]],
+"Капуста пак-чой":[["листок",14],["головка",840]],
+"Капуста гостроголова":[["листок",23],["головка",700]],
+"Капуста романеско":[["суцвіття",13],["головка",500]],
+"Капуста квашена":[["склянка",142]],
+"Кольрабі":[["штука",250]],
+"Кукурудза солодка":[["качан",102]],
+"Мангольд":[["листок",48]],
+"Окра (бамія)":[["штука",12]],
+"Пастернак":[["штука",130]],
+"Перець солодкий червоний":[["штука",119]],
+"Перець солодкий жовтий":[["штука",119]],
+"Перець солодкий зелений":[["штука",119]],
+"Перець чилі свіжий":[["штука",45]],
+"Корінь петрушки":[["штука",80]],
+"Топінамбур":[["штука",60]],
+"Ревінь":[["стебло",51]],
+"Редис":[["штука",4.5]],
+"Редька":[["штука",338]],
+"Ріпа":[["штука",122]],
+"Селера, корінь":[["штука",500]],
+"Селера, стебло":[["стебло",40]],
+"Спаржа":[["стебло",16]],
+"Стручкова квасоля":[["стручок",5.5],["склянка",100]],
+"Боби зелені":[["штука",8],["склянка",109]],
+"Едамаме":[["склянка",155]],
+"Фенхель":[["штука",234]],
+"Хрін":[["штука",100],["ст. ложка",15],["ч. ложка",5]],
+"Часник":[["зубчик",3],["головка",40],["ст. ложка",8.4],["ч. ложка",2.8]],
+"Цибуля зелена":[["штука",15]],
+"Цибуля шалот":[["штука",25]],
+"Цибуля порей":[["штука",89]],
+"Скорцонера":[["штука",70]],
+"Маніок":[["штука",408]],
+"Салат листовий":[["листок",7.5],["головка",163]],
+"Салат айсберг":[["листок",8],["головка",539]],
+"Салат романо":[["листок",15],["головка",626]],
+"Салат польовий":[["жменя",30]],
+"Рукола":[["жменя",20]],
+"Радичіо":[["листок",8]],
+"Цикорій салатний":[["штука",53]],
+"Ендивій":[["жменя",25],["головка",513]],
+"Шпинат":[["листок",10],["жменя",30]],
+"Щавель":[["жменя",30]],
+"Петрушка свіжа":[["гілочка",1],["ст. ложка",3.8],["ч. ложка",1.3]],
+"Кріп свіжий":[["гілочка",0.5],["ст. ложка",3],["ч. ложка",1]],
+"Кінза свіжа":[["гілочка",1],["ст. ложка",3],["ч. ложка",1]],
+"Базилік свіжий":[["листок",0.5],["ст. ложка",2.7],["ч. ложка",0.9]],
+"М’ята свіжа":[["листок",0.1],["ст. ложка",1.6],["ч. ложка",0.5]],
+"Розмарин свіжий":[["гілочка",1],["ст. ложка",1.7],["ч. ложка",0.7]],
+"Чебрець свіжий":[["гілочка",0.5],["ст. ложка",2.4],["ч. ложка",0.8]],
+"Шніт-цибуля":[["пучок",25],["ст. ложка",3],["ч. ложка",1]],
+"Черемша":[["листок",2]],
+"Крес-салат":[["жменя",15]],
+"Кропива":[["жменя",20]],
+"Білі гриби":[["штука",50]],
+"Лисички":[["штука",5.4]],
+"Гливи":[["штука",15]],
+"Шиїтаке":[["штука",19]],
+"Маслюки":[["штука",25]],
+"Опеньки":[["штука",8]],
+"Волоський горіх":[["половинка",2],["жменя",25]],
+"Мигдаль":[["штука",1.2],["жменя",25]],
+"Фундук":[["штука",1.4],["жменя",25]],
+"Кеш’ю":[["штука",1.6],["жменя",25]],
+"Фісташки":[["штука",0.7],["жменя",25]],
+"Арахіс смажений":[["жменя",25]],
+"Пекан":[["половинка",1.5],["жменя",25]],
+"Макадамія":[["штука",2.5],["жменя",25]],
+"Бразильський горіх":[["штука",5]],
+"Яйце (1 шт ≈ 55 г)":[["штука",55]],
+"Молоко 3,5%":[["склянка",250],["ст. ложка",15],["ч. ложка",5]],
+"Вода":[["склянка",250],["ст. ложка",15],["ч. ложка",5]],
+"Лавровий лист":[["листок",0.2],["ст. ложка",1.8],["ч. ложка",0.6]],
+"Гречка, суха":[["ст. ложка",10.6],["ч. ложка",3.5]],
+"Гречка, варена":[["ст. ложка",10.5],["ч. ложка",3.5]],
+"Рис білий, сухий":[["ст. ложка",11.6],["ч. ложка",3.9]],
+"Рис білий, варений":[["ст. ложка",9.9],["ч. ложка",3.3]],
+"Вівсянка, суха":[["ст. ложка",5.1],["ч. ложка",1.7]],
+"Квасоля, варена":[["ст. ложка",11],["ч. ложка",3.7]],
+"Сочевиця, варена":[["ст. ложка",12.3],["ч. ложка",4.1]],
+"Рис бурий, сухий":[["ст. ложка",11.6],["ч. ложка",3.9]],
+"Рис пропарений, сухий":[["ст. ложка",12],["ч. ложка",4]],
+"Пшоно, сухе":[["ст. ложка",12.5],["ч. ложка",4.2]],
+"Булгур, сухий":[["ст. ложка",8.8],["ч. ложка",2.9]],
+"Кускус, сухий":[["ст. ложка",10.8],["ч. ложка",3.6]],
+"Перловка, суха":[["ст. ложка",12.5],["ч. ложка",4.2]],
+"Ячна крупа, суха":[["ст. ложка",11.5],["ч. ложка",3.8]],
+"Кукурудзяна крупа, суха":[["ст. ложка",9.8],["ч. ложка",3.3]],
+"Манна крупа, суха":[["ст. ложка",10.9],["ч. ложка",3.6]],
+"Манка з твердої пшениці, суха":[["ст. ложка",10.4],["ч. ложка",3.5]],
+"Пшенична крупа, суха":[["ст. ложка",10.6],["ч. ложка",3.5]],
+"Вівсяна крупа, суха":[["ст. ложка",9.8],["ч. ложка",3.2]],
+"Кіноа, суха":[["ст. ложка",10.6],["ч. ложка",3.5]],
+"Амарант, сухий":[["ст. ложка",12.1],["ч. ложка",4]],
+"Полба (спельта), суха":[["ст. ложка",10.9],["ч. ложка",3.6]],
+"Полба (емер), суха":[["ст. ложка",10.9],["ч. ложка",3.6]],
+"Зелена полба, суха":[["ст. ложка",10.9],["ч. ложка",3.6]],
+"Пшениця, зерно":[["ст. ложка",12],["ч. ложка",4]],
+"Жито, зерно":[["ст. ложка",10.6],["ч. ложка",3.5]],
+"Ячмінь, зерно":[["ст. ложка",11.5],["ч. ложка",3.8]],
+"Овес, зерно":[["ст. ложка",9.8],["ч. ложка",3.2]],
+"Висівки вівсяні":[["ст. ложка",5.9],["ч. ложка",2]],
+"Висівки пшеничні":[["ст. ложка",3.6],["ч. ложка",1.2]],
+"Сочевиця, суха":[["ст. ложка",12],["ч. ложка",4]],
+"Сочевиця червона, суха":[["ст. ложка",12],["ч. ложка",4]],
+"Горох, сухий":[["ст. ложка",12.2],["ч. ложка",4.1]],
+"Нут, сухий":[["ст. ложка",12.5],["ч. ложка",4.2]],
+"Квасоля червона, суха":[["ст. ложка",12.2],["ч. ложка",4.1]],
+"Квасоля біла, суха":[["ст. ложка",12.6],["ч. ложка",4.2]],
+"Маш, сухий":[["ст. ложка",13],["ч. ложка",4.3]],
+"Соя, суха":[["ст. ложка",11.6],["ч. ложка",3.9]],
+"Квасоля лімська, суха":[["ст. ложка",11.1],["ч. ложка",3.7]],
+"Кедрові горіхи":[["ст. ложка",8.4],["ч. ложка",2.8]],
+"Насіння соняшнику":[["ст. ложка",8.8],["ч. ложка",2.9]],
+"Насіння гарбуза":[["ст. ложка",8.1],["ч. ложка",2.7]],
+"Насіння льону":[["ст. ложка",10.3],["ч. ложка",3.4]],
+"Насіння чіа":[["ст. ложка",10],["ч. ложка",3.4]],
+"Кунжут":[["ст. ложка",9],["ч. ложка",3]],
+"Мак":[["ст. ложка",8.8],["ч. ложка",2.8]],
+"Родзинки":[["ст. ложка",9.1],["ч. ложка",3]],
+"Мед":[["ст. ложка",21],["ч. ложка",7]],
+"Цукор":[["ст. ложка",12.5],["ч. ложка",4.2]],
+"Олія соняшникова / оливкова":[["ст. ложка",13.6],["ч. ложка",4.5]],
+"Масло вершкове":[["ст. ложка",14.2],["ч. ложка",4.7]],
+"Борошно пшеничне":[["ст. ложка",7.8],["ч. ложка",2.6]],
+"Сіль":[["ст. ложка",18],["ч. ложка",6]],
+"Орегано сушений":[["ст. ложка",3],["ч. ложка",1]],
+"Базилік сушений":[["ст. ложка",2.1],["ч. ложка",0.7]],
+"Чебрець сушений":[["ст. ложка",2.7],["ч. ложка",1]],
+"Естрагон сушений":[["ст. ложка",1.8],["ч. ложка",0.6]],
+"Перець чорний":[["ст. ложка",6.9],["ч. ложка",2.3]],
+"Перець білий":[["ст. ложка",7.1],["ч. ложка",2.4]],
+"Перець чилі мелений":[["ст. ложка",5.3],["ч. ложка",1.8]],
+"Перець духмяний":[["ст. ложка",6],["ч. ложка",1.9]],
+"Паприка мелена":[["ст. ложка",6.8],["ч. ложка",2.3]],
+"Куркума":[["ст. ложка",9.4],["ч. ложка",3]],
+"Кориця":[["ст. ложка",7.8],["ч. ложка",2.6]],
+"Гвоздика":[["ст. ложка",6.5],["ч. ложка",2.1]],
+"Мускатний горіх":[["ст. ложка",7],["ч. ложка",2.2]],
+"Мускатний цвіт":[["ст. ложка",5.3],["ч. ложка",1.7]],
+"Кардамон":[["ст. ложка",5.8],["ч. ложка",2]],
+"Імбир мелений":[["ст. ложка",5.2],["ч. ложка",1.8]],
+"Коріандр, насіння":[["ст. ложка",5],["ч. ложка",1.8]],
+"Кінза сушена":[["ст. ложка",1.8],["ч. ложка",0.6]],
+"Кмин":[["ст. ложка",6.7],["ч. ложка",2.1]],
+"Зіра (кумин)":[["ст. ложка",6],["ч. ложка",2.1]],
+"Каррі, порошок":[["ст. ложка",6.3],["ч. ложка",2]],
+"Аніс":[["ст. ложка",6.7],["ч. ложка",2.1]],
+"Фенхель, насіння":[["ст. ложка",5.8],["ч. ложка",2]],
+"Пажитник (хельба)":[["ст. ложка",11.1],["ч. ложка",3.7]],
+"Гірчиця, порошок":[["ст. ложка",6.3],["ч. ложка",2]],
+"Шафран":[["ст. ложка",2.1],["ч. ложка",0.7]],
+"Часник сушений, порошок":[["ст. ложка",9.7],["ч. ложка",3.1]],
+"Цибуля сушена, порошок":[["ст. ложка",6.9],["ч. ложка",2.4]],
+"Розмарин сушений":[["ст. ложка",3.3],["ч. ложка",1.2]],
+"Майоран сушений":[["ст. ложка",1.7],["ч. ложка",0.6]],
+"Шавлія сушена":[["ст. ложка",2],["ч. ложка",0.7]],
+"Чабер сушений":[["ст. ложка",4.4],["ч. ложка",1.4]],
+"Петрушка сушена":[["ст. ложка",1.6],["ч. ложка",0.5]],
+"Кріп сушений":[["ст. ложка",3.1],["ч. ложка",1]],
+"Кріп, насіння":[["ст. ложка",6.6],["ч. ложка",2.1]],
+"Селера, насіння":[["ст. ложка",6.5],["ч. ложка",2]]};
+const TEASPOON=new Set(['Цукор','Мед','Борошно пшеничне']); // як і спеції, найчастіше кладуть ложкою
+const SPOONS=[[/^(ol|.*(oliven|raps|blumen|kern|nuss|lein|kokos|sesam)ol|оліі?я|олія)$/,13.6,4.5],[/(honig|sirup|^мед|сироп)$/,21,7],[/(zucker|^цукор)$/,12.5,4.2],[/(salz|^сіль)$/,18,6],[/(mehl|^борошно)$/,7.8,2.6],[/(haferflocken|flocken|пластівці|вівсянка)$/,5.1,1.7],
+  [/(reis|buchweizen|hirse|bulgur|couscous|quinoa|grie(ss|s)|graupen|linsen|grutze|рис|гречка|пшоно|крупа|булгур|кускус|кіноа)$/,11,3.7],[/(kakao|kakaopulver|какао)$/,5.4,1.8],[/(gewurz|pulver|zimt|paprikapulver|curry|pfeffer|спеції|приправа|кориця)$/,7,2.3],
+  [/(milch|saft|drink|wasser|bier|wein|tee|kaffee|пиво|вино|чаи|кава|kefir|schorle|limonade|cola|молоко|сік|кефір|вода|напій|узвар|компот)$/,15,5,1],[/(joghurt|sahne|schmand|sauce|sosse|ketchup|essig|senf|йогурт|сметана|вершки|соус|оцет|гірчиця|кетчуп)$/,15,5]].map(([re,...a])=>[new RegExp(norm(re.source),'u'),...a]);
+const stem=w=>w.replace(/(en|n|e|s)$/,''),wl=s=>norm(s).split(/[^\p{L}]+/u).filter(Boolean).map(stem);
+const PLAIN=new Set(wl('bio roh frisch lose deutsch reif gross klein mini süß свіжий свіжа свіжі'));
+function unitsFor(x){ // [[назва, грамів], …]
+  if(x.dish)return [];
+  const own=x.pc>0?[['штука',x.pc]]:[],add=l=>[...own,...l.filter(u=>!own.length||u[0]!=='штука')];
+  if(Object.hasOwn(UNITS,x.name))return add(UNITS[x.name]);
+  const w=wl(x.name),core=w.filter(t=>!PLAIN.has(t)); // «Bio Bananen» — те саме, що «Банан», а «Apfel-Mus» — ні
+  const b=core.length&&BASE.find(b=>{const k=new Set([...wl(b.name),...wl(META.get(b.name))]),d=[stem(norm(b.de).split(/[^\p{L}]/u)[0]),stem(norm(b.name).split(/[^\p{L}]/u)[0])];return core.every(t=>k.has(t))&&core.some(t=>d.includes(t))});
+  if(b&&UNITS[b.name])return add(UNITS[b.name]);
+  const solid=/brot|brotchen|musli|kuchen|keks|schoko|riegel|waffel|chips|salat|suppe|pizza|wurst|milchreis|curry king|хліб|булоч|печив|шокол|салат|суп|вафл|торт/.test(norm(x.name+' '+(x.de||'')));
+  const words=solid?[]:[x.name,x.de].flatMap(t=>norm(t).split(/ (?:mit|з|із|зі) /)[0].split(/[^\p{L}]+/u)).filter(Boolean),r=SPOONS.find(([re])=>words.some(t=>re.test(t)))||(x.ml?[0,15,5,1]:null);
+  return add(r?[...(r[3]?[['склянка',250]]:[]),['ст. ложка',r[1]],['ч. ложка',r[2]]]:[])}
+function firstUnit(x,l){ // з чого почати: штука, ч. ложка для спецій, інакше грами
+  if(x.serv&&!x.pc||!l.length)return null;const n=l[0][0];
+  if(META.get(x.name)?.includes(GROUPS[4])&&n!=='листок'||TEASPOON.has(x.name))return l.at(-1);
+  return n==='ст. ложка'||n==='склянка'?null:l[0]}
+const SHORT={'штука':'шт','ст. ложка':'ст. л.','ч. ложка':'ч. л.'};
+const okU=u=>Array.isArray(u)&&typeof u[0]==='string'&&u[1]>0;
+const amt=e=>okU(e.u)&&e.n>0?`${SHORT[e.u[0]]?`${r1(e.n)} ${SHORT[e.u[0]]}`:`${r1(e.n)} × ${e.u[0]}`} (${r1(e.g)} г)`:`${r1(e.g)} г`;
+
 /* ---------- Open Food Facts ---------- */
-const FIELDS='code,product_name,product_name_de,brands,nutriments,serving_quantity,product_quantity';
+const FIELDS='code,product_name,product_name_de,brands,nutriments,serving_quantity,product_quantity,product_quantity_unit';
 function fromOFF(o,code){
   const n=o.nutriments||{},brand=[].concat(o.brands||[]).join(', ').replace(/\bxx:/g,'').replace(/[_-]/g,' ');
   const kj=num(n['energy-kj_100g']??n.energy_100g),na=num(n.sodium_100g);
   return {code:o.code||code,name:o.product_name_de||o.product_name||'',brand,
     kcal:num(n['energy-kcal_100g'])??(kj===null?null:kj/4.184),p:num(n.proteins_100g),f:num(n.fat_100g),c:num(n.carbohydrates_100g),
     sug:num(n.sugars_100g),salt:num(n.salt_100g)??(na===null?null:na*2.5),fib:num(n.fiber_100g),
-    serv:num(o.serving_quantity)||null,pack:num(o.product_quantity)||null};
+    serv:num(o.serving_quantity)||null,pack:num(o.product_quantity)||null,...(o.product_quantity_unit==='ml'?{ml:true}:{})};
 }
 const complete=x=>KEYS.every(k=>x[k]!=null);
 async function get(url){const r=await fetch(url,{signal:AbortSignal.timeout(15000)});if(r.status===404)return null;if(!r.ok)throw Error(r.status);return r.json()}
@@ -535,6 +815,14 @@ async function readLabel(file,say){
 }
 
 /* ---------- головний екран ---------- */
+const GLASS=250,liters=ml=>(ml/1000).toLocaleString('uk',{maximumFractionDigits:2});
+function renderWater(){
+  const ml=db.water?.[iso(date)]||0,w=hasUser()?waterNeed(db.user):null,goal=w?w.ml:2000,n=Math.min(24,Math.max(Math.ceil(goal/GLASS),Math.floor(ml/GLASS)+1));
+  $('#water').innerHTML=`<div class="r sp"><div class="r"><i class="dot" style="background:var(--w)"></i><h3>Вода</h3><span class="mut tn" aria-live="polite">${liters(ml)} ${w?`з ${liters(goal)} `:''}л</span></div></div>${w?bar(ml,goal,'var(--w)'):''}
+  <div class="cups">${Array.from({length:n},(_,i)=>{const h=Math.max(0,Math.min(1,ml/GLASS-i));return `<button data-cup="${i}" aria-pressed="${h===1}" aria-label="Склянка ${i+1}, 250 мл"><svg viewBox="0 0 28 34" aria-hidden="true"><path d="M2 2h24l-3 30H5z" fill="var(--soft)"/>${h?`<clipPath id="cl${i}"><rect x="0" y="${32-h*30}" width="28" height="34"/></clipPath><path d="M2 2h24l-3 30H5z" fill="var(--w)" clip-path="url(#cl${i})"/>`:''}</svg></button>`}).join('')}</div>
+  <div class="chips" style="margin:6px 0 8px"><button data-ml="100">+100</button><button data-ml="330">+330</button><button data-ml="500">+500 мл</button><button data-ml="-100" ${ml?'':'disabled'}>−100</button></div>
+  <p class="mut">${w?`Норма напоїв для ваги ${r1(db.user.w)} кг. Склянка — 250 мл.`:'Вкажіть вагу в розділі «Ціль», і тут з’явиться ваша норма. Склянка — 250 мл.'}</p>`}
+const setWater=v=>{(db.water??={})[iso(date)]=Math.min(20000,Math.max(0,v));save();renderWater()};
 const bar=(v,g,col)=>`<div class="t"><i style="width:${g?Math.min(100,v/g*100):0}%;background:${col}"></i></div>`;
 const extras=(t,part=[])=>`<div class="mac ex">${EXTRA.map(k=>{const [n,lim,max]=EX[k],over=max&&t[k]>lim;return `<div>${n}<strong class="${over?'bad':''}">${part.includes(k)?'від ':''}${r1(t[k])} <span class="mut">${max?'до':'з'} ${lim} г</span></strong>${bar(t[k],lim,over?'var(--bad)':'var(--mut)')}</div>`}).join('')}</div>`;
 function render(){
@@ -548,7 +836,8 @@ function render(){
   $('#sum').innerHTML=(g?`<div class="r sp" style="align-items:end"><div><div class="mut">${left>=0?'Ще можна з’їсти':'Понад норму'}</div><div class="left">${Math.abs(left)}</div></div><div class="mut">${r0(t.kcal)} з ${r0(g.kcal)} ккал</div></div><div class="day">${ORDER.filter(m=>per[m]).map(m=>`<i style="width:calc(${per[m]/scale*100}% - 3px);background:var(--m${m})"></i>`).join('')}</div>`
     :`<div class="mut">З’їдено, ккал</div><div class="left">${r0(t.kcal)}</div><button class="go wide" id="setup">Розрахувати мою норму</button>`)
     +`<div class="mac">${mac('Білки','p')}${mac('Жири','f')}${mac('Вуглеводи','c')}</div>${extras(t,part)}${miss?`<p class="mut" style="margin-top:10px">«Від» означає, що сума може бути більшою: не для всіх продуктів є дані (без повних даних: ${miss}).</p>`:''}`;
-  $('#meals').innerHTML=ORDER.map(m=>`<section class="meal"><div class="r sp"><div class="r"><i class="dot" style="background:var(--m${m})"></i><h3>${MEALS[m]}</h3><span class="mut">${per[m]?r0(per[m])+' ккал':'ще порожньо'}</span></div><button class="round" data-add="${m}" aria-label="Додати до ${TO[m]}">+</button></div>${list.map((e,i)=>e.m!==m?'':`<button class="item" data-e="${i}">${pic(e.x,'th')}<span>${esc(e.x.name)}, ${r1(e.g)} г</span><span class="n tn">${e.x.approx?'≈ ':''}${r0(portion(e.x,e.g).kcal)}</span></button>`).join('')}</section>`).join('');
+  $('#meals').innerHTML=ORDER.map(m=>`<section class="meal"><div class="r sp"><div class="r"><i class="dot" style="background:var(--m${m})"></i><h3>${MEALS[m]}</h3><span class="mut">${per[m]?r0(per[m])+' ккал':'ще порожньо'}</span></div><button class="round" data-add="${m}" aria-label="Додати до ${TO[m]}">+</button></div>${list.map((e,i)=>e.m!==m?'':`<button class="item" data-e="${i}">${pic(e.x,'th')}<span>${esc(e.x.name)}, ${esc(amt(e))}</span><span class="n tn">${e.x.approx?'≈ ':''}${r0(portion(e.x,e.g).kcal)}</span></button>`).join('')}</section>`).join('');
+  renderWater();
 }
 
 /* ---------- екрани ---------- */
@@ -567,26 +856,33 @@ function openPortion(x,ctx={},edit=null,back=null){ // edit: номер запи
   let meal=e&&!ctx.dish?e.m:ctx.meal??(h<11?0:h<16?1:h<21?2:3);
   const base=total(src.filter((_,i)=>i!==edit)).t.kcal,unit=x.dish?'Порція':null;
   const chips=[...new Map([[x.serv,unit||'Порція'],[50],[100],[150],[200],[x.pack,x.dish?'Уся страва':'Упаковка']].filter(c=>c[0]).map(c=>[r1(c[0]),c])).values()];
+  const units=unitsFor(x),plain=v=>r1(v).replace(/\s/g,'');if(e&&okU(e.u)&&!units.some(u=>u[0]===e.u[0]&&u[1]===e.u[1]))units.unshift(e.u);
+  let unit1=e?(okU(e.u)&&e.n>0?units.find(u=>u[0]===e.u[0]&&u[1]===e.u[1]):null):firstUnit(x,units);
   open(x.name||'Продукт',`<p class="mut">${[x.de,x.brand].filter(Boolean).map(t=>esc(t)+', ').join('')}${r0(x.kcal)} ккал на 100 г${x.approx?'. Дані приблизні':''}</p>${pic(x,'pic')}
-  <form id="pf"><div class="step"><button type="button" data-s="-10" aria-label="Менше на 10">−</button><input id="g" inputmode="decimal" required aria-label="Кількість, г або мл" value="${r1(e?e.g:x.serv||100).replace(/\s/g,'')}"><span class="mut" style="white-space:nowrap">г / мл</span><button type="button" data-s="10" aria-label="Більше на 10">+</button></div>
-  <div class="chips" id="gs">${chips.map(([g,n])=>`<button type="button" data-g="${g}">${n?`${n}, `:''}${r1(g)} г</button>`).join('')}</div>
+  <form id="pf"><div class="step"><button type="button" data-s="-10" aria-label="Менше">−</button><input id="g" inputmode="decimal" required aria-label="Кількість" value="${unit1?plain(e?e.n:1):plain(e?e.g:x.serv||100)}"><span class="mut" id="un" style="white-space:nowrap"></span><button type="button" data-s="10" aria-label="Більше">+</button></div>
+  ${units.length?`<div class="chips" id="us" role="group" aria-label="Чим міряти">${units.map(([n,g],i)=>`<button type="button" data-u="${i}">${esc(n)}, ${r1(g)} г</button>`).join('')}<button type="button" data-u="">грами</button></div>`:''}
+  <div class="chips" id="gs"></div>
   <div id="calc" aria-live="polite"></div>
   ${ctx.dish?'':`<div class="chips" id="ms">${ORDER.map(i=>`<button type="button" data-m="${i}" aria-pressed="${i===meal}">${MEALS[i]}</button>`).join('')}</div>`}
   <button class="go" id="ok"></button></form><div class="r sp" style="margin-top:8px">${e?'<button class="txt bad" id="del">Видалити</button>':x.dish?'':'<button class="txt" id="fix">Змінити назву, фото чи дані</button>'}</div>`,back);
   const label=()=>$('#ok').textContent=e?'Зберегти':ctx.dish?'Додати до страви':'Додати до '+TO[meal];
-  const calc=()=>{const g=num($('#g').value)||0,v=portion(x,g);
+  const grams=()=>(num($('#g').value)||0)*(unit1?unit1[1]:1);
+  const calc=()=>{const n=num($('#g').value)||0,g=grams(),v=portion(x,g);
     const cell=(n,k,d=r1(v[k]))=>`<div>${n}<strong>${x[k]==null?'немає даних':(x.part?.includes(k)?'від ':'')+d+' г'}</strong></div>`;
-    $('#calc').innerHTML=`<span class="big">${r0(v.kcal)}</span> ккал<div class="mac">${cell('Білки','p')}${cell('Жири','f')}${cell('Вуглеводи','c')}</div><div class="mac ex">${EXTRA.map(k=>cell(EX[k][0],k)).join('')}</div>${ctx.dish||!hasUser()?'':(l=>`<p class="mut" style="margin-top:14px">${l>=0?`Після цього залишиться ${l} ккал на день.`:`Це на ${-l} ккал більше за денну норму.`}</p>`)(r0(plan(db.user).kcal)-r0(base+v.kcal))}`;
-    $('#gs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(b.dataset.g-g)<.06))};
+    $('#calc').innerHTML=`<span class="big">${r0(v.kcal)}</span> ккал${unit1?` <span class="mut">у ${r1(g)} г</span>`:''}<div class="mac">${cell('Білки','p')}${cell('Жири','f')}${cell('Вуглеводи','c')}</div><div class="mac ex">${EXTRA.map(k=>cell(EX[k][0],k)).join('')}</div>${ctx.dish||!hasUser()?'':(l=>`<p class="mut" style="margin-top:14px">${l>=0?`Після цього залишиться ${l} ккал на день.`:`Це на ${-l} ккал більше за денну норму.`}</p>`)(r0(plan(db.user).kcal)-r0(base+v.kcal))}`;
+    $('#gs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(b.dataset.g-n)<.06))};
+  const drawUnit=()=>{$('#un').textContent=unit1?SHORT[unit1[0]]||unit1[0]:'г / мл';$('#us')?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===(unit1?String(units.indexOf(unit1)):'')));
+    $('#gs').innerHTML=(unit1?[[.5,'½'],[1,'1'],[2,'2'],[3,'3']]:chips.map(([g,n])=>[g,`${n?`${n}, `:''}${r1(g)} г`])).map(([g,t])=>`<button type="button" data-g="${g}">${t}</button>`).join('')};
+  drawUnit();if(units.length)$('#us').onclick=ev=>{const b=ev.target.closest('[data-u]');if(!b)return;const g=grams(),u=b.dataset.u===''?null:units[b.dataset.u];if(u===unit1)return;$('#g').value=u?'1':plain(g);unit1=u;drawUnit();calc()};
   label();calc();$('#g').oninput=calc;
-  body.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{$('#g').value=r1(Math.max(0,(num($('#g').value)||0)+ +b.dataset.s)).replace(/\s/g,'');calc()});
-  $('#gs').onclick=ev=>{const b=ev.target.closest('[data-g]');if(b){$('#g').value=r1(+b.dataset.g).replace(/\s/g,'');calc()}};
+  body.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const n=num($('#g').value)||0,up=b.dataset.s>0;$('#g').value=plain(!unit1?Math.max(0,n+ +b.dataset.s):up?(n<1?Math.min(1,n+.5):n+1):n>1?n-1:.5);calc()});
+  $('#gs').onclick=ev=>{const b=ev.target.closest('[data-g]');if(b){$('#g').value=plain(+b.dataset.g);calc()}};
   if(!ctx.dish)$('#ms').onclick=ev=>{const b=ev.target.closest('[data-m]');if(b){meal=+b.dataset.m;press($('#ms'),b);label()}};
   const put=n=>{const l=[...src];if(edit===null)l.push(n);else if(n)l[edit]=n;else l.splice(edit,1);
     if(ctx.dish){db.draft.items=l;save();openDish()}else{db.log[iso(date)]=l;done()}};
-  $('#pf').onsubmit=ev=>{ev.preventDefault();const g=num($('#g').value);if(!g){$('#g').focus();return}
+  $('#pf').onsubmit=ev=>{ev.preventDefault();const n=num($('#g').value),g=Math.round(grams()*100)/100;if(!g){$('#g').focus();return}
     if(!x.dish){const k=x.code||'n:'+x.name;delete db.foods[k];db.foods[k]=x} // останні — першими в пошуку
-    put(ctx.dish?{x,g}:{x,g,m:meal})};
+    const q=unit1?{x,g,u:unit1,n}:{x,g};put(ctx.dish?q:{...q,m:meal})};
   if(e)$('#del').onclick=()=>put(null);else if(!x.dish)$('#fix').onclick=()=>openManual(x,'',ctx,()=>openPortion(x,ctx,null,back));
 }
 function openManual(x={},msg='',ctx={},back=null){
@@ -599,7 +895,7 @@ function openManual(x={},msg='',ctx={},back=null){
   <label style="margin-top:12px">Назва німецькою<input id="nd2" lang="de" placeholder="Quark, Vollkornbrot…" value="${esc(names2(x)[1])}"></label>
   <p class="mut" style="margin-top:6px">Досить однієї. Якщо вписати обидві, товар знаходитиметься за кожною.</p>${picField('товару')}
   <button type="button" class="txt" id="sim">Підставити зі схожого продукту</button><div id="sl"></div>
-  <p class="mut" style="margin-top:10px">На 100 г або 100 мл, у тому ж порядку, що й на упаковці:</p><div class="grid">${f('kcal','Brennwert, ккал')}${f('f','Fett, жири')}${f('c','Kohlenhydrate, вуглеводи')}${f('sug','davon Zucker, цукор',false)}${f('fib','Ballaststoffe, волокна',false)}${f('p','Eiweiß, білки')}${f('salt','Salz, сіль',false)}</div><p class="bad" id="me" role="alert"></p><button class="go">Далі</button></form>`,back);
+  <p class="mut" style="margin-top:10px">На 100 г або 100 мл, у тому ж порядку, що й на упаковці:</p><div class="grid">${f('kcal','Brennwert, ккал')}${f('f','Fett, жири')}${f('c','Kohlenhydrate, вуглеводи')}${f('sug','davon Zucker, цукор',false)}${f('fib','Ballaststoffe, волокна',false)}${f('p','Eiweiß, білки')}${f('salt','Salz, сіль',false)}${f('pc','Вага 1 штуки, г',false)}</div><p class="bad" id="me" role="alert"></p><button class="go">Далі</button></form>`,back);
   const shot={img:x.img};bindPic(shot);
   let guess=x.approx?KEYS.map(k=>num(show(x[k]))):null; // значення зі схожого продукту
   const read=()=>Object.fromEntries(ALL.map(k=>[k,num($('#n'+k).value)])),say=t=>{if(v===view)$('#ps').textContent=t};
@@ -616,7 +912,7 @@ function openManual(x={},msg='',ctx={},back=null){
     box.onclick=ev=>{const t=ev.target.closest('[data-y]');if(!t)return;const y=l[t.dataset.y];
       ALL.forEach(k=>{if(guess||num($('#n'+k).value)===null)$('#n'+k).value=show(y[k])});guess=KEYS.map(k=>read()[k]);box.innerHTML=`<p class="mut">Підставлено дані «${esc(y.name)}». Товар буде позначено як приблизний.</p>`}};
   $('#mf').onsubmit=ev=>{ev.preventDefault();const uk=$('#nn').value.trim(),de=$('#nd2').value.trim(),y={...x,name:uk||de,...read()};
-    delete y.de;delete y.img;if(uk&&de&&uk!==de)y.de=de;if(shot.img)y.img=shot.img;
+    delete y.de;delete y.img;delete y.pc;const pc=num($('#npc').value);if(pc)y.pc=pc;if(uk&&de&&uk!==de)y.de=de;if(shot.img)y.img=shot.img;
     const err=m=>$('#me').textContent=m;
     if(!y.name||!complete(y))return err('Заповніть хоча б одну назву, калорії, жири, вуглеводи та білки.');
     if(y.kcal>900||y.p+y.f+y.c+(y.fib||0)+(y.salt||0)>105)return err('Числа завеликі для 100 г. Перевірте, чи не ввели кДж замість ккал.');
@@ -655,7 +951,7 @@ function openDish(){
   const d=db.draft,home=()=>openFind();
   open(d.id?'Змінити страву':'Нова страва',`<form id="df"><label style="margin-top:8px">Назва<input id="dn" required maxlength="60" placeholder="Борщ" value="${esc(d.name)}"></label>${picField('страви')}
   <div class="r sp" style="margin-top:18px"><h3>Інгредієнти</h3><span class="mut">${d.items.length?`разом ${r1(rawWeight(d))} г`:''}</span></div>
-  ${d.items.map((e,i)=>`<button type="button" class="item" data-n="${i}">${pic(e.x,'th')}<span>${esc(e.x.name)}, ${r1(e.g)} г</span><span class="n tn">${r0(portion(e.x,e.g).kcal)}</span></button>`).join('')||'<p class="mut" style="margin:8px 0">Додайте все, що кладете в страву, разом з олією та сіллю.</p>'}
+  ${d.items.map((e,i)=>`<button type="button" class="item" data-n="${i}">${pic(e.x,'th')}<span>${esc(e.x.name)}, ${esc(amt(e))}</span><span class="n tn">${r0(portion(e.x,e.g).kcal)}</span></button>`).join('')||'<p class="mut" style="margin:8px 0">Додайте все, що кладете в страву, разом з олією та сіллю.</p>'}
   <div class="chips"><button type="button" id="ai">Додати інгредієнт</button><button type="button" id="as">Сканувати</button></div>
   <div class="grid"><label>Вага готової страви, г<input id="dw" inputmode="decimal" placeholder="${d.items.length?r1(rawWeight(d)):'необов’язково'}" value="${esc(d.weight)}"></label><label>Скільки порцій<input id="dp" inputmode="decimal" placeholder="1" value="${esc(d.portions)}"></label></div>
   <p class="mut">Зважте готову страву без посуду: вода википає, і на 100 г калорій стає більше. Якщо не зважили, рахую за вагою інгредієнтів.</p>
@@ -715,13 +1011,13 @@ function openSettings(){
   <label>Стать для формули<select id="usex">${opt({f:'Жіноча',m:'Чоловіча'},u.sex||'f')}</select></label><label style="margin-top:12px">Активність<select id="uact">${opt(ACT,u.act||1.375)}</select></label>
   <h3 style="margin-top:20px">Що робимо з вагою?</h3><div id="gl">${Object.entries(GOALS).map(([k,v])=>`<button type="button" class="goal" data-k="${k}" aria-pressed="${k===goal}"><span><b>${v[0]}</b><br><span class="mut">${v[3]}</span></span><strong></strong></button>`).join('')}</div>
   <div id="pv" aria-live="polite" style="margin-top:14px"></div><button class="go">Зберегти ціль</button></form>
-  <p class="mut" style="margin-top:16px">Формула Міффліна – Сан Жеора дає оцінку. Якщо за 2–3 тижні вага змінюється не так, як треба, скоригуйте ціль. Не підходить для вагітності та годування.</p>
+  <p class="mut" style="margin-top:16px">Формула Міффліна – Сан Жеора дає оцінку. Якщо за 2–3 тижні вага змінюється не так, як треба, скоригуйте ціль. Не підходить для вагітності та годування. Воду рахую за рекомендаціями DGE та EFSA; у спеку й під час спорту треба більше, а при хворобах нирок чи серця норму визначає лікар.</p>
   <div class="chips"><button id="exp">Зберегти копію даних</button><button id="shr">Передати товари</button><button id="imp">Відкрити файл</button></div><p class="mut">«Передати товари» створює файл з вашими товарами і стравами для другого телефона, без щоденника й ваги. Там його відкривають кнопкою «Відкрити файл».</p><input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>`);
   const read=()=>({sex:$('#usex').value,age:num($('#uage').value),h:num($('#uh').value),w:num($('#uw').value),goal,act:+$('#uact').value});
   const ok=x=>x.age>=14&&x.age<=100&&x.h>=120&&x.h<=230&&x.w>=30&&x.w<=300;
   const pv=()=>{const x=read(),good=ok(x);$('#gl').querySelectorAll('[data-k]').forEach(b=>b.querySelector('strong').textContent=good?r0(plan({...x,goal:b.dataset.k}).kcal):'');
     if(!good){$('#pv').textContent=x.age&&x.h&&x.w?'Перевірте числа: вік 14–100, зріст 120–230 см, вага 30–300 кг.':'';return}
-    const g=plan(x);$('#pv').innerHTML=`<p>На день: білки ${r0(g.p)} г, жири ${r0(g.f)} г, вуглеводи ${r0(g.c)} г.</p>${g.note?`<p class="bad">${g.note}</p>`:''}`};pv();
+    const g=plan(x);$('#pv').innerHTML=`<p>На день: білки ${r0(g.p)} г, жири ${r0(g.f)} г, вуглеводи ${r0(g.c)} г.</p><p style="margin-top:6px">Пити: близько ${liters(waterNeed(x).ml)} л на день. Ще частину води дає їжа.</p>${g.note?`<p class="bad">${g.note}</p>`:''}`};pv();
   $('#uf').oninput=pv;$('#gl').onclick=ev=>{const b=ev.target.closest('[data-k]');if(b){goal=b.dataset.k;press($('#gl'),b);pv()}};
   $('#uf').onsubmit=ev=>{ev.preventDefault();const x=read();if(!ok(x)){pv();return}db.user=x;done()};
   const load=(name,data)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
@@ -745,6 +1041,7 @@ function mergePack(d){ // своє не перезаписуємо, крім п�
   return n}
 
 $('#meals').onclick=e=>{const b=e.target.closest('[data-e]'),a=e.target.closest('[data-add]');if(b)openPortion(entries()[b.dataset.e].x,{},+b.dataset.e);else if(a)openFind({meal:+a.dataset.add})};
+$('#water').onclick=e=>{const ml=db.water?.[iso(date)]||0,c=e.target.closest('[data-cup]'),b=e.target.closest('[data-ml]');if(b)setWater(ml+ +b.dataset.ml);else if(c){const i=+c.dataset.cup,full=(i+1)*GLASS;setWater(ml>=full?i*GLASS:full);$(`[data-cup="${i}"]`)?.focus()}};
 $('#sum').onclick=e=>{if(e.target.id==='setup')openSettings()};
 $('#week').onclick=e=>{const b=e.target.closest('[data-d]');if(b){const [y,m,d]=b.dataset.d.split('-');date=new Date(y,m-1,d);render()}};
 const shift=n=>{date=new Date(date.getFullYear(),date.getMonth(),date.getDate()+n);render()};
